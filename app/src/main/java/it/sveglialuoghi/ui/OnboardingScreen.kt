@@ -43,7 +43,11 @@ fun OnboardingScreen(onFinished: () -> Unit) {
     var step by rememberSaveable { mutableIntStateOf(0) }
     var tick by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
-    val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
+    val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        // A permanent denial shows no dialog: send the user to the notification settings instead.
+        if (!granted) startSettings(context, notificationSettingsIntent(context))
+        tick++
+    }
 
     // Reading [tick] makes the status re-evaluate after returning from a settings screen.
     val granted = tick.let {

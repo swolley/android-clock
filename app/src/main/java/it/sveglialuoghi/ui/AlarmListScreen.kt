@@ -102,12 +102,13 @@ fun AlarmListScreen(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         val s = state ?: return@Scaffold
+        Column(Modifier.fillMaxSize().padding(padding)) {
+        ReliabilityBanner(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
+            modifier = Modifier.fillMaxWidth().weight(1f),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { ReliabilityBanner() }
             item { NextAlarmHeader(s) }
             item {
                 ProposalsRow(
@@ -155,6 +156,7 @@ fun AlarmListScreen(
                     )
                 }
             }
+        }
         }
     }
 }

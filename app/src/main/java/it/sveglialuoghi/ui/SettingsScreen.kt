@@ -31,7 +31,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import it.sveglialuoghi.R
@@ -68,13 +70,13 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun scheduleTestAlarm(label: String, onDone: (hour: Int, minute: Int) -> Unit) {
         val app = getApplication<Application>()
         val clock = ServiceLocator.clock()
-        viewModelScope.launch {
+        ServiceLocator.appScope().launch {
             val (hour, minute) = testAlarmTime(clock.instant(), clock.zone)
             ServiceLocator.repository(app).upsert(
                 newAlarm(store.current().defaultSnoozeMinutes).copy(hour = hour, minute = minute, label = label, repeat = Repeat.Once),
             )
             ServiceLocator.scheduler(app).rescheduleAll()
-            onDone(hour, minute)
+            withContext(Dispatchers.Main) { onDone(hour, minute) }
         }
     }
 }
@@ -122,11 +124,11 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = viewModel(
 private fun LeadHoursSlider(value: Int, onChange: (Int) -> Unit) {
     var drag by remember(value) { mutableFloatStateOf(value.toFloat()) }
     Column {
-        Text(stringResource(R.string.settings_lead_hours, drag.toInt()), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.settings_lead_hours, drag.roundToInt()), style = MaterialTheme.typography.titleMedium)
         Slider(
             value = drag,
             onValueChange = { drag = it },
-            onValueChangeFinished = { onChange(drag.toInt()) },
+            onValueChangeFinished = { onChange(drag.roundToInt()) },
             valueRange = LEAD_RANGE.first.toFloat()..LEAD_RANGE.last.toFloat(),
             steps = LEAD_RANGE.last - LEAD_RANGE.first - 1,
         )

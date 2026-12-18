@@ -17,7 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -26,8 +26,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import it.sveglialuoghi.R
-
-private val BannerRed = Color(0xFFB3261E)
 
 /** Persistent red warning with the first problem; checked again on every resume. Tapping opens the fix. */
 @Composable
@@ -38,10 +36,10 @@ fun ReliabilityBanner(modifier: Modifier = Modifier) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { state = readReliability(context) }
     val problem = problems(state).firstOrNull() ?: return
     Surface(
-        color = BannerRed,
-        contentColor = Color.White,
+        color = MaterialTheme.colorScheme.error,
+        contentColor = MaterialTheme.colorScheme.onError,
         shape = MaterialTheme.shapes.medium,
-        modifier = modifier.fillMaxWidth().clickable {
+        modifier = modifier.fillMaxWidth().clickable(onClickLabel = stringResource(R.string.banner_fix_action), role = Role.Button) {
             if (problem == R.string.problem_volume_zero) volumeDialog = true else startSettings(context, fixIntent(context, problem))
         },
     ) {
