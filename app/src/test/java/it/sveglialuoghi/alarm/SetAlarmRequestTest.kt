@@ -1,7 +1,10 @@
 package it.sveglialuoghi.alarm
 
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.provider.AlarmClock
+import androidx.test.core.app.ApplicationProvider
 import it.sveglialuoghi.domain.Repeat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -50,5 +53,14 @@ class SetAlarmRequestTest {
         assertNull(parseSetAlarm(intent()))
         assertNull(parseSetAlarm(intent().putExtra(AlarmClock.EXTRA_HOUR, 24)))
         assertNull(parseSetAlarm(intent().putExtra(AlarmClock.EXTRA_HOUR, 7).putExtra(AlarmClock.EXTRA_MINUTES, 60)))
+    }
+
+    @Test
+    fun setAlarmActivityRequiresSetAlarmPermission() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val info = context.packageManager.getActivityInfo(
+            ComponentName(context, SetAlarmActivity::class.java), 0,
+        )
+        assertEquals("com.android.alarm.permission.SET_ALARM", info.permission)
     }
 }

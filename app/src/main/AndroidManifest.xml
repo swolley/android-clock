@@ -46,10 +46,12 @@
             </intent-filter>
         </activity>
 
-        <!-- Public entry points for other apps and the assistant; no permission on purpose. -->
+        <!-- Public entry points for other apps and the assistant. Callers must hold SET_ALARM, a
+             normal permission every app that sets alarms declares (as for AOSP DeskClock). -->
         <activity
             android:name=".alarm.SetAlarmActivity"
             android:exported="true"
+            android:permission="com.android.alarm.permission.SET_ALARM"
             android:excludeFromRecents="true"
             android:theme="@style/Theme.Sveglia.Translucent">
             <intent-filter>
