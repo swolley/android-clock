@@ -6,3 +6,4 @@ build/
 *.iml
 .kotlin/
 .DS_Store
+keystore.properties
