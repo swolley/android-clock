@@ -1,0 +1,49 @@
+package it.sveglialuoghi.alarm
+
+import android.content.Context
+import android.content.Intent
+import it.sveglialuoghi.ServiceLocator
+import it.sveglialuoghi.domain.Repeat
+import java.time.Duration
+import java.time.Instant
+
+object AlarmActions {
+    /**
+     * Updates the alarm after its regular [ring] fired (not a snoozed ring), then reschedules
+     * everything. A `Once` alarm acting as a normal alarm switches itself off; a place alarm
+     * with proposals on only consumes its armed ring.
+     */
+    suspend fun onRang(context: Context, alarmId: Long, ring: Instant) {
+        val repo = ServiceLocator.repository(context)
+        val scheduler = ServiceLocator.scheduler(context)
+        val proposalsOn = ServiceLocator.settings(context).current().proposalsOn
+        repo.get(alarmId)?.let { alarm ->
+            val now = scheduler.clock.instant()
+            val actsAsNormal = alarm.placeId == null || !proposalsOn
+            val updated = alarm.copy(
+                armedRing = alarm.armedRing.takeUnless { it == ring },
+                skippedRing = alarm.skippedRing?.takeIf { it.isAfter(now) },
+                enabled = alarm.enabled && !(alarm.repeat == Repeat.Once && actsAsNormal),
+            )
+            if (updated != alarm) repo.upsert(updated)
+        }
+        scheduler.rescheduleAll()
+    }
+
+    /** Rings [alarmId] again in [minutes] and stops the current ringing. */
+    suspend fun snooze(context: Context, alarmId: Long, minutes: Int) {
+        val scheduler = ServiceLocator.scheduler(context)
+        scheduler.scheduleSnooze(alarmId, scheduler.clock.instant().plus(Duration.ofMinutes(minutes.toLong())))
+        stop(context, alarmId)
+    }
+
+    /** Stops the ringing of [alarmId]; the ringing screen closes with the service. */
+    @Suppress("RedundantSuspendModifier") // Part of the suspend API shared with snooze and onRang.
+    suspend fun stop(context: Context, alarmId: Long) {
+        val current = RingingService.current.value
+        // A stale button for another alarm must not silence the one ringing now.
+        if (current == null || current.alarmId == alarmId) {
+            context.stopService(Intent(context, RingingService::class.java))
+        }
+    }
+}

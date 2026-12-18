@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Sveglia</string>
+    <string name="alarm_default_name">Alarm</string>
+    <string name="channel_alarms">Alarms</string>
+    <string name="ringing_stop">Stop</string>
+    <string name="ringing_snooze">Snooze</string>
 </resources>

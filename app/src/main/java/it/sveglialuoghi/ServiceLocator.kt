@@ -1,15 +1,19 @@
 package it.sveglialuoghi
 
 import android.content.Context
+import androidx.annotation.VisibleForTesting
 import androidx.room.Room
+import it.sveglialuoghi.alarm.AlarmScheduler
 import it.sveglialuoghi.data.AlarmRepository
 import it.sveglialuoghi.data.AppDatabase
 import it.sveglialuoghi.data.SettingsStore
+import java.time.Clock
 
-/** Process-wide singletons. Task 5 adds `scheduler(context)`. */
+/** Process-wide singletons. */
 object ServiceLocator {
     @Volatile private var repository: AlarmRepository? = null
     @Volatile private var settings: SettingsStore? = null
+    @Volatile private var clockOverride: Clock? = null
 
     fun repository(context: Context): AlarmRepository = repository ?: synchronized(this) {
         repository ?: AlarmRepository(
@@ -19,5 +23,28 @@ object ServiceLocator {
 
     fun settings(context: Context): SettingsStore = settings ?: synchronized(this) {
         settings ?: SettingsStore(context.applicationContext).also { settings = it }
+    }
+
+    /**
+     * A new scheduler per call: it holds no state, and a fresh system clock picks up the
+     * current time zone after TIMEZONE_CHANGED.
+     */
+    fun scheduler(context: Context): AlarmScheduler = AlarmScheduler(
+        context.applicationContext, repository(context), settings(context),
+        clockOverride ?: Clock.systemDefaultZone(),
+    )
+
+    @VisibleForTesting
+    fun installForTest(repository: AlarmRepository, settings: SettingsStore, clock: Clock) = synchronized(this) {
+        this.repository = repository
+        this.settings = settings
+        this.clockOverride = clock
+    }
+
+    @VisibleForTesting
+    fun resetForTest() = synchronized(this) {
+        repository = null
+        settings = null
+        clockOverride = null
     }
 }

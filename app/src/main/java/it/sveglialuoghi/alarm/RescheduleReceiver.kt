@@ -1,0 +1,45 @@
+package it.sveglialuoghi.alarm
+
+import android.app.AlarmManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.util.Log
+import it.sveglialuoghi.ServiceLocator
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+/**
+ * Re-registers all alarms after boot, clock or time zone changes, app updates and exact-alarm
+ * permission changes. The manifest limits it to those system broadcasts.
+ */
+class RescheduleReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action !in ACTIONS) return
+        val pending = goAsync()
+        scope.launch {
+            try {
+                ServiceLocator.scheduler(context).rescheduleAll()
+            } catch (e: Exception) {
+                Log.e(TAG, "Reschedule after ${intent.action} failed", e)
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
+    private companion object {
+        const val TAG = "RescheduleReceiver"
+        val ACTIONS = setOf(
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_LOCKED_BOOT_COMPLETED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED,
+        )
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    }
+}
