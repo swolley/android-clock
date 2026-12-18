@@ -2,4 +2,10 @@
 <resources>
     <!-- Window theme only; the UI itself is Compose. Light and dark variants avoid a white flash. -->
     <style name="Theme.Sveglia" parent="@android:style/Theme.Material.Light.NoActionBar" />
+    <!-- For SetAlarmActivity: invisible while it saves silently, the edit screen paints its own surface. -->
+    <style name="Theme.Sveglia.Translucent">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

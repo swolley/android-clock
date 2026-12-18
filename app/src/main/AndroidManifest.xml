@@ -32,7 +32,7 @@
             android:name=".alarm.SetAlarmActivity"
             android:exported="true"
             android:excludeFromRecents="true"
-            android:theme="@style/Theme.Sveglia">
+            android:theme="@style/Theme.Sveglia.Translucent">
             <intent-filter>
                 <action android:name="android.intent.action.SET_ALARM" />
                 <category android:name="android.intent.category.DEFAULT" />

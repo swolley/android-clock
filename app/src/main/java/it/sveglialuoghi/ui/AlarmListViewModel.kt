@@ -12,7 +12,9 @@ import it.sveglialuoghi.domain.nextRing
 import it.sveglialuoghi.domain.scheduledRings
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.ZonedDateTime
@@ -23,29 +25,38 @@ private fun usesArmedRing(alarm: Alarm, proposalsOn: Boolean) =
 
 /**
  * The alarm after its switch is flipped. Armed-type alarms arm their next scheduled ring (within
- * 8 days) or clear it; the others set `enabled`. A pending skip is always cleared.
+ * 8 days) or clear it; the others set `enabled`, and switching off also drops a pending armed
+ * ring (left from when proposals were on). A pending skip is always cleared.
  */
 fun toggleAlarm(alarm: Alarm, on: Boolean, now: ZonedDateTime, proposalsOn: Boolean): Alarm =
     if (usesArmedRing(alarm, proposalsOn)) {
-        val ring = if (on) scheduledRings(alarm, now, now.plusDays(8)).firstOrNull()?.toInstant() else null
-        alarm.copy(armedRing = ring, skippedRing = null)
+        alarm.copy(armedRing = if (on) firstRingWithinWeek(alarm, now) else null, skippedRing = null)
     } else {
-        alarm.copy(enabled = on, skippedRing = null)
+        alarm.copy(enabled = on, armedRing = if (on) alarm.armedRing else null, skippedRing = null)
     }
 
-/** State of the switch on the list. */
-fun isAlarmOn(alarm: Alarm, now: ZonedDateTime, proposalsOn: Boolean): Boolean =
-    if (usesArmedRing(alarm, proposalsOn)) alarm.armedRing?.isAfter(now.toInstant()) == true else alarm.enabled
+private fun firstRingWithinWeek(alarm: Alarm, now: ZonedDateTime) =
+    scheduledRings(alarm, now, now.plusDays(8)).firstOrNull()?.toInstant()
 
-/** The alarm to store when [edited] is saved over [original] (null for a new alarm). */
-fun alarmToSave(original: Alarm?, edited: Alarm): Alarm {
-    val timeChanged = original != null && (original.hour != edited.hour || original.minute != edited.minute)
-    val scheduleChanged = original != null && (timeChanged || original.repeat != edited.repeat || original.placeId != edited.placeId)
-    return edited.copy(
-        enabled = true,
-        armedRing = if (scheduleChanged) null else original?.armedRing ?: edited.armedRing,
-        skippedRing = null,
-    )
+/** State of the switch on the list. */
+fun isAlarmOn(alarm: Alarm, now: ZonedDateTime, proposalsOn: Boolean): Boolean {
+    val armed = alarm.armedRing?.isAfter(now.toInstant()) == true
+    return if (usesArmedRing(alarm, proposalsOn)) armed else alarm.enabled || armed
+}
+
+/**
+ * The alarm to store when [edited] is saved over [original] (null for a new alarm). An armed
+ * alarm that still uses armed rings is re-armed at its new time; one that no longer does becomes
+ * a normal alarm, on if its switch was on.
+ */
+fun alarmToSave(original: Alarm?, edited: Alarm, now: ZonedDateTime, proposalsOn: Boolean): Alarm {
+    val base = edited.copy(skippedRing = null)
+    if (usesArmedRing(base, proposalsOn)) {
+        val rearm = original?.armedRing != null
+        return base.copy(enabled = true, armedRing = if (rearm) firstRingWithinWeek(base, now) else null)
+    }
+    val switchWasOn = original == null || !usesArmedRing(original, proposalsOn) || isAlarmOn(original, now, proposalsOn)
+    return base.copy(enabled = switchWasOn, armedRing = null)
 }
 
 data class ListState(
@@ -62,7 +73,15 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = ServiceLocator.repository(app)
     private val settingsStore = ServiceLocator.settings(app)
 
-    val state: StateFlow<ListState?> = combine(repo.alarms(), repo.places(), settingsStore.settings) { a, p, s ->
+    /** Emits every minute so the header and the switches do not go stale. */
+    private val ticker = flow {
+        while (true) {
+            emit(Unit)
+            delay(60_000)
+        }
+    }
+
+    val state: StateFlow<ListState?> = combine(repo.alarms(), repo.places(), settingsStore.settings, ticker) { a, p, s, _ ->
         ListState(a, p, s, ZonedDateTime.now(ServiceLocator.clock()))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -90,7 +109,8 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
         if (id == 0L) newAlarm(settingsStore.current().defaultSnoozeMinutes) else repo.get(id)
 
     fun save(original: Alarm?, edited: Alarm, onDone: () -> Unit = {}) = viewModelScope.launch {
-        repo.upsert(alarmToSave(original, edited))
+        val proposalsOn = settingsStore.current().proposalsOn
+        repo.upsert(alarmToSave(original, edited, ZonedDateTime.now(ServiceLocator.clock()), proposalsOn))
         reschedule()
         onDone()
     }

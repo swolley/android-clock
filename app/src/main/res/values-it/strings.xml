@@ -40,4 +40,6 @@
     <string name="alarm_set_toast">Sveglia impostata per le %1$s</string>
     <string name="places_title">Luoghi</string>
     <string name="settings_title">Impostazioni</string>
+    <string name="alarm_set_failed">Impossibile impostare la sveglia</string>
+    <string name="label_and_repeat">%1$s, %2$s</string>
 </resources>

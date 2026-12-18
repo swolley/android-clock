@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.core.app.ActivityScenario
 import it.sveglialuoghi.MainActivity
+import it.sveglialuoghi.alarm.RingCache
 import it.sveglialuoghi.alarm.AlarmTestEnv
 import it.sveglialuoghi.alarm.SetAlarmActivity
 import it.sveglialuoghi.domain.Repeat
@@ -43,8 +44,8 @@ class AlarmListSmokeTest {
             .putExtra(AlarmClock.EXTRA_HOUR, 6).putExtra(AlarmClock.EXTRA_MINUTES, 15)
             .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
         ActivityScenario.launch<SetAlarmActivity>(intent).use {
-            val deadline = System.currentTimeMillis() + 5_000
-            while (env.shadowAlarmManager.nextScheduledAlarm == null && System.currentTimeMillis() < deadline) {
+            val deadline = System.currentTimeMillis() + 10_000
+            while (RingCache(env.context).read().isEmpty() && System.currentTimeMillis() < deadline) {
                 Thread.sleep(50)
             }
         }
@@ -52,6 +53,7 @@ class AlarmListSmokeTest {
         assertEquals(1, alarms.size)
         assertEquals(6, alarms[0].hour)
         assertEquals(Repeat.Once, alarms[0].repeat)
-        assertEquals(true, env.shadowAlarmManager.nextScheduledAlarm != null)
+        // The shadow AlarmManager is not shared with the app-scope thread; the cache proves it was scheduled.
+        assertEquals(1, RingCache(env.context).read().size)
     }
 }

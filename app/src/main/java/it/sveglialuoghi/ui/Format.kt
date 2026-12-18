@@ -27,7 +27,10 @@ fun formatTime(context: Context, hour: Int, minute: Int): String {
     return LocalTime.of(hour, minute).format(formatter)
 }
 
-fun dayShortName(context: Context, day: DayOfWeek): String = day.getDisplayName(TextStyle.SHORT, context.appLocale())
+fun dayShortName(context: Context, day: DayOfWeek): String {
+    val locale = context.appLocale()
+    return day.getDisplayName(TextStyle.SHORT, locale).replaceFirstChar { it.titlecase(locale) }
+}
 
 fun repeatSummary(context: Context, repeat: Repeat): String = when (repeat) {
     Repeat.Once -> context.getString(R.string.repeat_once)

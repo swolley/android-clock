@@ -48,6 +48,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import it.sveglialuoghi.R
@@ -220,7 +222,7 @@ private fun AlarmCard(alarm: Alarm, place: Place?, on: Boolean, onToggle: (Boole
                 val label = alarm.label.takeIf { it.isNotBlank() }
                 val summary = repeatSummary(context, alarm.repeat)
                 Text(
-                    if (label == null) summary else "$label, $summary",
+                    if (label == null) summary else stringResource(R.string.label_and_repeat, label, summary),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -235,8 +237,10 @@ private fun AlarmCard(alarm: Alarm, place: Place?, on: Boolean, onToggle: (Boole
                     }
                 }
             }
+            val switchLabel = stringResource(R.string.alarm_switch)
             Switch(
                 checked = on, onCheckedChange = onToggle,
+                modifier = Modifier.semantics { contentDescription = switchLabel },
             )
         }
     }

@@ -99,6 +99,7 @@ fun AlarmEditScreen(
     var snooze by remember { mutableIntStateOf(initial.snoozeMinutes) }
     var placeId by remember { mutableStateOf(initial.placeId) }
     var showTime by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
 
     val ringtoneLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
@@ -121,7 +122,9 @@ fun AlarmEditScreen(
                     }
                 },
                 actions = {
-                    TextButton(onClick = {
+                    TextButton(enabled = !saving, onClick = {
+                        if (saving) return@TextButton
+                        saving = true
                         val repeat = when (kind) {
                             RepeatKind.Once -> Repeat.Once
                             RepeatKind.Daily -> Repeat.Daily

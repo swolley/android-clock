@@ -40,4 +40,6 @@
     <string name="alarm_set_toast">Alarm set for %1$s</string>
     <string name="places_title">Places</string>
     <string name="settings_title">Settings</string>
+    <string name="alarm_set_failed">Couldn\'t set the alarm</string>
+    <string name="label_and_repeat">%1$s, %2$s</string>
 </resources>

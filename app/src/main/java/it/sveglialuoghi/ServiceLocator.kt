@@ -7,6 +7,9 @@ import it.sveglialuoghi.alarm.AlarmScheduler
 import it.sveglialuoghi.data.AlarmRepository
 import it.sveglialuoghi.data.AppDatabase
 import it.sveglialuoghi.data.SettingsStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import java.time.Clock
 
 /** Process-wide singletons. */
@@ -14,6 +17,11 @@ object ServiceLocator {
     @Volatile private var repository: AlarmRepository? = null
     @Volatile private var settings: SettingsStore? = null
     @Volatile private var clockOverride: Clock? = null
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** Scope that outlives any activity, for work that must finish even if the screen closes. */
+    fun appScope(): CoroutineScope = appScope
 
     fun repository(context: Context): AlarmRepository = repository ?: synchronized(this) {
         repository ?: AlarmRepository(
