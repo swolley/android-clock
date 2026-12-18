@@ -1,5 +1,6 @@
 package it.sveglialuoghi.location
 
+import androidx.work.Data
 import androidx.work.ListenableWorker
 import androidx.work.testing.TestListenableWorkerBuilder
 import it.sveglialuoghi.ServiceLocator
@@ -14,6 +15,7 @@ import it.sveglialuoghi.proposal.ProposalNotifier
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,11 +39,20 @@ class ProposalWorkerTest {
         }
     }
 
-    @After
-    fun tearDown() = env.close()
+    private val synced = mutableListOf<Boolean>()
 
-    private fun runWorker(): ListenableWorker.Result = runBlocking {
-        TestListenableWorkerBuilder<ProposalWorker>(env.context).build().doWork()
+    init {
+        ProposalWorker.geofenceSync = { _, initialTrigger -> synced += initialTrigger }
+    }
+
+    @After
+    fun tearDown() {
+        ProposalWorker.geofenceSync = ProposalWorker.DEFAULT_GEOFENCE_SYNC
+        env.close()
+    }
+
+    private fun runWorker(input: Data = Data.EMPTY): ListenableWorker.Result = runBlocking {
+        TestListenableWorkerBuilder<ProposalWorker>(env.context).setInputData(input).build().doWork()
     }
 
     /** Proposals on, a place at [home], and a daily 18:00 alarm linked to it (today's ring is within the lead). */
@@ -111,6 +122,45 @@ class ProposalWorkerTest {
         location = { null }
         runWorker()
         assertEquals(setOf(recent), runBlocking { env.repo.proposedKeys() })
+    }
+
+    @Test
+    fun triggering_location_is_used_without_location_source() {
+        val id = seed()
+        var asked = false
+        location = { asked = true; null }
+        val fix = env.now.minusMinutes(5).toInstant()
+        runWorker(ProposalWorker.triggeredInput(home, fix))
+        assertEquals(id, shown.single().alarm.id)
+        assertFalse(asked)
+    }
+
+    @Test
+    fun stale_triggering_location_falls_back_to_location_source() {
+        seed()
+        var asked = false
+        location = { asked = true; null }
+        runWorker(ProposalWorker.triggeredInput(home, env.now.minusHours(3).toInstant()))
+        assertTrue(shown.isEmpty())
+        assertTrue(asked)
+    }
+
+    @Test
+    fun periodic_run_resyncs_geofences_triggered_run_does_not() {
+        seed()
+        runWorker(ProposalWorker.periodicInput())
+        assertEquals(listOf(false), synced)
+        runWorker(ProposalWorker.triggeredInput(home, env.now.toInstant()))
+        runWorker()
+        assertEquals(listOf(false), synced)
+    }
+
+    @Test
+    fun periodic_run_with_proposals_off_does_not_sync() {
+        seed()
+        runBlocking { env.settings.update { it.copy(proposalsOn = false) } }
+        runWorker(ProposalWorker.periodicInput())
+        assertTrue(synced.isEmpty())
     }
 
     @Test

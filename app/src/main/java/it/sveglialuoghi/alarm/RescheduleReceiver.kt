@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Re-registers all alarms after boot (also before the first unlock: it is direct-boot aware),
@@ -37,6 +38,7 @@ class RescheduleReceiver : BroadcastReceiver() {
 
     companion object {
         private const val TAG = "RescheduleReceiver"
+        private const val GEOFENCE_SYNC_TIMEOUT_MILLIS = 10_000L
         private val ACTIONS = setOf(
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_LOCKED_BOOT_COMPLETED,
@@ -97,7 +99,10 @@ class RescheduleReceiver : BroadcastReceiver() {
 
         /** Geofences and the periodic check, as the proposals setting wants them. */
         private suspend fun syncProposalChecks(context: Context) {
-            GeofenceRegistrar.sync(context)
+            // Play services may not answer this early after boot: the receiver's time is limited.
+            if (withTimeoutOrNull(GEOFENCE_SYNC_TIMEOUT_MILLIS) { GeofenceRegistrar.sync(context) } == null) {
+                Log.w(TAG, "Geofence sync timed out")
+            }
             val settings = ServiceLocator.settings(context).current()
             if (settings.proposalsOn) {
                 ProposalChecks.schedule(context, settings.checkIntervalHours)

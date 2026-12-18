@@ -71,4 +71,6 @@
     <string name="background_location_text">Per proporti le sveglie quando arrivi in uno dei tuoi luoghi, l\'app controlla la posizione anche quando è chiusa. Nella prossima schermata scegli \"Consenti sempre\". La posizione non lascia mai il telefono.</string>
     <string name="continue_action">Continua</string>
     <string name="not_now">Non ora</string>
+    <string name="channel_location_checks">Controlli della posizione</string>
+    <string name="location_check_running">Controllo della posizione per le proposte</string>
 </resources>

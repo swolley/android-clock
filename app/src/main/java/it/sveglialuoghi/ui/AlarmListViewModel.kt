@@ -136,10 +136,14 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Location permissions changed while the app was away (e.g. "Allow all the time" in settings). */
-    fun onLocationPermissionChanged() {
+    /**
+     * The list is shown again, with proposals on: re-registers the geofences, which Android drops
+     * when location is switched off. With [permissionsChanged] (e.g. "Allow all the time" just
+     * granted in settings) a check also runs at once if the phone is already inside a place.
+     */
+    fun onListResumed(permissionsChanged: Boolean) {
         val app = getApplication<Application>()
-        ServiceLocator.appScope().launch { GeofenceRegistrar.sync(app) }
+        ServiceLocator.appScope().launch { GeofenceRegistrar.sync(app, initialTrigger = permissionsChanged) }
     }
 
     /** A proposal check right now. */

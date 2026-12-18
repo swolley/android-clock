@@ -72,7 +72,7 @@ fun ProposalsRow(
     snackbar: SnackbarHostState,
     onToggle: (Boolean) -> Unit,
     onProposeNow: () -> Unit,
-    onPermissionChanged: () -> Unit,
+    onResumed: (permissionsChanged: Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -81,12 +81,12 @@ fun ProposalsRow(
     val deniedText = stringResource(R.string.proposals_location_denied)
     val settingsText = stringResource(R.string.open_settings)
 
-    // Back from the system settings: refresh the hints, and the geofences if access changed.
+    // Back to the list (e.g. from the system settings): refresh the hints and the geofences.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         val now = readPermissions(context)
         val locationChanged = now.fine != permissions.fine || now.background != permissions.background
         permissions = now
-        if (on && locationChanged) onPermissionChanged()
+        if (on) onResumed(locationChanged)
     }
 
     fun switchOn() {

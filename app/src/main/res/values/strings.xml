@@ -71,4 +71,6 @@
     <string name="background_location_text">To suggest alarms when you arrive at one of your places, the app checks your location even while it is closed. On the next screen choose \"Allow all the time\". Your location never leaves the phone.</string>
     <string name="continue_action">Continue</string>
     <string name="not_now">Not now</string>
+    <string name="channel_location_checks">Location checks</string>
+    <string name="location_check_running">Checking location for place suggestions</string>
 </resources>

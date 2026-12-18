@@ -8,6 +8,7 @@ import android.os.Build
 import android.util.Log
 import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofencingRequest
+import androidx.core.content.edit
 import com.google.android.gms.location.LocationServices
 import it.sveglialuoghi.ServiceLocator
 import kotlinx.coroutines.CancellationException
@@ -26,11 +27,17 @@ object GeofenceRegistrar {
     /** Play services' per-app limit. */
     private const val MAX_GEOFENCES = 100
 
-    /** Never throws (except cancellation): a failure leaves the periodic check as the safety net. */
-    suspend fun sync(context: Context) {
+    private const val PREFS = "geofences"
+    private const val KEY_REGISTERED = "registered"
+
+    /**
+     * Never throws (except cancellation): a failure leaves the periodic check as the safety net.
+     * [initialTrigger]: a check right away if the phone is already inside a place.
+     */
+    suspend fun sync(context: Context, initialTrigger: Boolean = true) {
         val app = context.applicationContext
         try {
-            lock.withLock { syncLocked(app) }
+            lock.withLock { syncLocked(app, initialTrigger) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -42,11 +49,16 @@ object GeofenceRegistrar {
     private val lock = Mutex()
 
     @SuppressLint("MissingPermission") // checked in wanted()
-    private suspend fun syncLocked(app: Context) {
+    private suspend fun syncLocked(app: Context, initialTrigger: Boolean) {
+        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val wanted = wanted(app)
+        // Proposals off and nothing registered: no need to wake Play services.
+        if (!wanted && !prefs.getBoolean(KEY_REGISTERED, true)) return
         val client = LocationServices.getGeofencingClient(app)
         val intent = pendingIntent(app)
         client.removeGeofences(intent).await()
-        if (!wanted(app)) return
+        prefs.edit { putBoolean(KEY_REGISTERED, false) }
+        if (!wanted) return
         val geofences = ServiceLocator.repository(app).allPlaces().take(MAX_GEOFENCES).map { place ->
             Geofence.Builder()
                 .setRequestId(place.id.toString())
@@ -57,10 +69,11 @@ object GeofenceRegistrar {
         }
         if (geofences.isEmpty()) return
         val request = GeofencingRequest.Builder()
-            .setInitialTrigger(GeofencingRequest.INITIAL_TRIGGER_ENTER)
+            .setInitialTrigger(if (initialTrigger) GeofencingRequest.INITIAL_TRIGGER_ENTER else 0)
             .addGeofences(geofences)
             .build()
         client.addGeofences(request, intent).await()
+        prefs.edit { putBoolean(KEY_REGISTERED, true) }
     }
 
     private suspend fun wanted(context: Context): Boolean =

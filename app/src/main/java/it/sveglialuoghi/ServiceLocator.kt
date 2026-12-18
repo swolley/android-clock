@@ -1,6 +1,7 @@
 package it.sveglialuoghi
 
 import android.content.Context
+import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.room.Room
 import it.sveglialuoghi.alarm.AlarmScheduler
@@ -11,6 +12,7 @@ import it.sveglialuoghi.location.FusedLocationSource
 import it.sveglialuoghi.location.LocationSource
 import it.sveglialuoghi.proposal.NoOpProposalNotifier
 import it.sveglialuoghi.proposal.ProposalNotifier
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -22,7 +24,9 @@ object ServiceLocator {
     @Volatile private var settings: SettingsStore? = null
     @Volatile private var clockOverride: Clock? = null
 
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val appScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> Log.e("ServiceLocator", "Background work failed", e) },
+    )
 
     /** Scope that outlives any activity, for work that must finish even if the screen closes. */
     fun appScope(): CoroutineScope = appScope

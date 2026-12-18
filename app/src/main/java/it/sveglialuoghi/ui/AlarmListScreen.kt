@@ -114,7 +114,7 @@ fun AlarmListScreen(
                     snackbar = snackbar,
                     onToggle = viewModel::onProposalsToggled,
                     onProposeNow = viewModel::onProposeNow,
-                    onPermissionChanged = viewModel::onLocationPermissionChanged,
+                    onResumed = viewModel::onListResumed,
                 )
             }
             items(s.alarms, key = { it.id }) { alarm ->

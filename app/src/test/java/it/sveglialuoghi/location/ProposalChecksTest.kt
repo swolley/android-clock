@@ -1,11 +1,13 @@
 package it.sveglialuoghi.location
 
 import android.content.Intent
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
 import it.sveglialuoghi.alarm.AlarmTestEnv
 import it.sveglialuoghi.alarm.RescheduleReceiver
+import it.sveglialuoghi.domain.GeoPoint
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -53,6 +55,25 @@ class ProposalChecksTest {
     fun runNow_enqueues_one_time_work() {
         ProposalChecks.runNow(env.context)
         assertEquals(1, infos(ProposalChecks.NOW_WORK).count { !it.state.isFinished || it.state == WorkInfo.State.SUCCEEDED })
+    }
+
+    @Test
+    fun runNow_is_expedited_and_carries_the_triggering_location() {
+        val fix = env.now.toInstant()
+        val request = ProposalChecks.nowRequest(GeoPoint(45.0, 9.0), fix)
+        assertTrue(request.workSpec.expedited)
+        assertEquals(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST, request.workSpec.outOfQuotaPolicy)
+        assertEquals(45.0, request.workSpec.input.getDouble(ProposalWorker.KEY_LAT, 0.0), 0.0)
+        assertEquals(fix.toEpochMilli(), request.workSpec.input.getLong(ProposalWorker.KEY_FIX_MILLIS, 0))
+        assertTrue(ProposalChecks.nowRequest().workSpec.expedited)
+    }
+
+    @Test
+    fun periodic_request_is_marked_periodic() {
+        ProposalChecks.schedule(env.context, 1)
+        val spec = WorkManager.getInstance(env.context).getWorkInfosForUniqueWork(ProposalChecks.PERIODIC_WORK).get().single()
+        assertTrue(spec.periodicityInfo != null)
+        assertTrue(ProposalChecks.periodicRequest(1).workSpec.input.getBoolean(ProposalWorker.KEY_PERIODIC, false))
     }
 
     @Test
