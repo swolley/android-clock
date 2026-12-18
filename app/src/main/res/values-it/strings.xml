@@ -119,4 +119,8 @@
     <string name="test_alarm_label">Prova</string>
     <string name="test_alarm_toast">Sveglia di prova alle %1$s</string>
     <string name="banner_fix_action">Risolvi</string>
+    <string name="channel_snoozed">Sveglie posticipate</string>
+    <string name="snoozed_until">Posticipata alle %1$s</string>
+    <string name="action_dismiss_snooze">Annulla</string>
+    <string name="proposals_hint_no_places">Aggiungi prima un luogo per ricevere proposte. Tocca per aprire Luoghi.</string>
 </resources>

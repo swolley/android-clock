@@ -94,6 +94,13 @@ class AlarmToggleTest {
     }
 
     @Test
+    fun editingOnDemandWithPastArmedRingDoesNotRearmIt() {
+        // The armed ring has already rung (or passed): editing must not arm it again.
+        val original = alarm(Repeat.OnDemand).copy(armedRing = now.minusHours(3).toInstant())
+        assertNull(alarmToSave(original, original.copy(hour = 9), now, proposalsOn = false).armedRing)
+    }
+
+    @Test
     fun editingUnarmedOnDemandStaysUnarmed() {
         val original = alarm(Repeat.OnDemand)
         assertNull(alarmToSave(original, original.copy(hour = 9), now, proposalsOn = false).armedRing)

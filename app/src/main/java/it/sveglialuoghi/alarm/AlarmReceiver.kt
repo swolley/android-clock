@@ -21,7 +21,7 @@ import java.time.Instant
 
 /**
  * Fired by AlarmManager at a ring ([ACTION_RING]); also receives the Stop and Snooze buttons
- * of the ringing notification and screen.
+ * of the ringing notification and screen, and the Dismiss button of the snooze notification.
  */
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -48,13 +48,15 @@ class AlarmReceiver : BroadcastReceiver() {
         const val ACTION_RING = "it.sveglialuoghi.action.RING"
         const val ACTION_STOP = "it.sveglialuoghi.action.STOP"
         const val ACTION_SNOOZE = "it.sveglialuoghi.action.SNOOZE"
+        /** Dismiss button of the "Snoozed until" notification. */
+        const val ACTION_DISMISS_SNOOZE = "it.sveglialuoghi.action.DISMISS_SNOOZE"
         const val EXTRA_ALARM_ID = "alarm_id"
         const val EXTRA_RING_AT = "ring_at"
         const val EXTRA_SNOOZED = "snoozed"
         /** Shown only when the ringing service could not be started from the background. */
         const val FALLBACK_NOTIFICATION_ID = 2
         private const val TAG = "AlarmReceiver"
-        private val ACTIONS = setOf(ACTION_RING, ACTION_STOP, ACTION_SNOOZE)
+        private val ACTIONS = setOf(ACTION_RING, ACTION_STOP, ACTION_SNOOZE, ACTION_DISMISS_SNOOZE)
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         @VisibleForTesting
@@ -111,7 +113,9 @@ class AlarmReceiver : BroadcastReceiver() {
             when (intent.action) {
                 ACTION_RING -> {
                     // A snoozed ring changes nothing: the regular ring already updated the alarm.
-                    if (!intent.getBooleanExtra(EXTRA_SNOOZED, false)) {
+                    if (intent.getBooleanExtra(EXTRA_SNOOZED, false)) {
+                        SnoozeNotification.cancel(context, alarmId)
+                    } else {
                         val ringAt = intent.getLongExtra(EXTRA_RING_AT, System.currentTimeMillis())
                         if (context.isUserUnlocked()) {
                             AlarmActions.onRang(context, alarmId, Instant.ofEpochMilli(ringAt))
@@ -124,6 +128,8 @@ class AlarmReceiver : BroadcastReceiver() {
                     }
                 }
                 ACTION_STOP -> AlarmActions.stop(context, alarmId)
+                // RingCache only: works before the first unlock.
+                ACTION_DISMISS_SNOOZE -> AlarmScheduler.cancelSnooze(context, alarmId)
                 ACTION_SNOOZE -> {
                     val minutes = if (context.isUserUnlocked()) {
                         ServiceLocator.repository(context).get(alarmId)?.snoozeMinutes

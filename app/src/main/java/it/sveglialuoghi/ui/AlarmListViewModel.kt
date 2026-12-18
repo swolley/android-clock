@@ -1,6 +1,8 @@
 package it.sveglialuoghi.ui
 
 import android.app.Application
+import android.content.Context
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import it.sveglialuoghi.ServiceLocator
@@ -12,6 +14,7 @@ import it.sveglialuoghi.domain.nextRing
 import it.sveglialuoghi.domain.scheduledRings
 import it.sveglialuoghi.location.GeofenceRegistrar
 import it.sveglialuoghi.location.ProposalChecks
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.delay
@@ -19,6 +22,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.ZonedDateTime
 
 /** Whether the alarm rings only when armed (place alarm with proposals on, or on demand). */
@@ -47,14 +51,14 @@ fun isAlarmOn(alarm: Alarm, now: ZonedDateTime, proposalsOn: Boolean): Boolean {
 }
 
 /**
- * The alarm to store when [edited] is saved over [original] (null for a new alarm). An armed
- * alarm that still uses armed rings is re-armed at its new time; one that no longer does becomes
- * a normal alarm, on if its switch was on.
+ * The alarm to store when [edited] is saved over [original] (null for a new alarm). An alarm
+ * armed for a future ring that still uses armed rings is re-armed at its new time (a past armed
+ * ring is not); one that no longer does becomes a normal alarm, on if its switch was on.
  */
 fun alarmToSave(original: Alarm?, edited: Alarm, now: ZonedDateTime, proposalsOn: Boolean): Alarm {
     val base = edited.copy(skippedRing = null)
     if (usesArmedRing(base, proposalsOn)) {
-        val rearm = original?.armedRing != null
+        val rearm = original?.armedRing?.isAfter(now.toInstant()) == true
         return base.copy(enabled = true, armedRing = if (rearm) firstRingWithinWeek(base, now) else null)
     }
     val switchWasOn = original == null || !usesArmedRing(original, proposalsOn) || isAlarmOn(original, now, proposalsOn)
@@ -87,33 +91,46 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
         ListState(a, p, s, ZonedDateTime.now(ServiceLocator.clock()))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    private suspend fun reschedule() = ServiceLocator.scheduler(getApplication()).rescheduleAll()
+    private fun scheduler() = ServiceLocator.scheduler(getApplication())
 
-    fun toggle(alarm: Alarm, on: Boolean, proposalsOn: Boolean) = viewModelScope.launch {
+    /**
+     * Runs a change to the alarms and the reschedule after it in the app scope, so closing the
+     * screen can never leave a stored change without its reschedule.
+     */
+    private fun launchChange(block: suspend () -> Unit): Job = ServiceLocator.appScope().launch { block() }
+
+    /** Switching off also cancels a pending snooze: an alarm that is off must not ring. */
+    fun toggle(alarm: Alarm, on: Boolean, proposalsOn: Boolean) = launchChange {
         val now = ZonedDateTime.now(ServiceLocator.clock())
         repo.update(alarm.id) { toggleAlarm(it, on, now, proposalsOn) }
-        reschedule()
+        if (!on) scheduler().cancelSnooze(alarm.id)
+        scheduler().rescheduleAll()
     }
 
-    fun delete(alarm: Alarm) = viewModelScope.launch {
-        ServiceLocator.scheduler(getApplication()).cancel(alarm.id)
+    fun delete(alarm: Alarm) = launchChange {
+        // Removed first, so a reschedule running meanwhile cannot set it again after the cancel.
         repo.delete(alarm.id)
-        reschedule()
+        scheduler().cancel(alarm.id)
+        scheduler().rescheduleAll()
     }
 
-    fun undoDelete(alarm: Alarm) = viewModelScope.launch {
+    fun undoDelete(alarm: Alarm) = launchChange {
         repo.upsert(alarm)
-        reschedule()
+        scheduler().rescheduleAll()
     }
 
     /** Loads [id], or a new alarm at 07:00 with the default snooze when [id] is 0. */
     suspend fun load(id: Long): Alarm? =
         if (id == 0L) newAlarm(settingsStore.current().defaultSnoozeMinutes) else repo.get(id)
 
+    /** Saving an edit cancels a pending snooze of the alarm: the edited alarm rings as now set. */
     fun save(original: Alarm?, edited: Alarm, onDone: () -> Unit = {}) = viewModelScope.launch {
-        val proposalsOn = settingsStore.current().proposalsOn
-        repo.upsert(alarmToSave(original, edited, ZonedDateTime.now(ServiceLocator.clock()), proposalsOn))
-        reschedule()
+        launchChange {
+            val proposalsOn = settingsStore.current().proposalsOn
+            repo.upsert(alarmToSave(original, edited, ZonedDateTime.now(ServiceLocator.clock()), proposalsOn))
+            if (original != null && original.id != 0L) scheduler().cancelSnooze(original.id)
+            scheduler().rescheduleAll()
+        }.join()
         onDone()
     }
 
@@ -123,17 +140,7 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
      * no position unless the app is open. Runs in the app scope so it completes if the screen closes.
      */
     fun onProposalsToggled(on: Boolean) {
-        val app = getApplication<Application>()
-        ServiceLocator.appScope().launch {
-            settingsStore.update { it.copy(proposalsOn = on) }
-            GeofenceRegistrar.sync(app) // registers the places, or removes them all when off
-            if (on) {
-                ProposalChecks.schedule(app, settingsStore.current().checkIntervalHours)
-            } else {
-                ProposalChecks.cancel(app)
-            }
-            ServiceLocator.scheduler(app).rescheduleAll()
-        }
+        ServiceLocator.appScope().launch { applyProposalsSwitch(getApplication(), on) }
     }
 
     /**
@@ -148,6 +155,32 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A proposal check right now. */
     fun onProposeNow() = ProposalChecks.runNow(getApplication())
+}
+
+private const val GEOFENCE_SYNC_TIMEOUT_MILLIS = 10_000L
+
+/**
+ * Applies the "Place suggestions" switch: the alarms are rescheduled at once (place alarms ring
+ * differently with proposals on), then the geofences, which may wait on Play services, with a
+ * time limit, then the periodic check. Same order as after a reboot.
+ */
+internal suspend fun applyProposalsSwitch(
+    app: Context,
+    on: Boolean,
+    syncGeofences: suspend (Context) -> Unit = { GeofenceRegistrar.sync(it) },
+) {
+    val settingsStore = ServiceLocator.settings(app)
+    settingsStore.update { it.copy(proposalsOn = on) }
+    ServiceLocator.scheduler(app).rescheduleAll()
+    // Registers the places, or removes them all when off.
+    if (withTimeoutOrNull(GEOFENCE_SYNC_TIMEOUT_MILLIS) { syncGeofences(app) } == null) {
+        Log.w("AlarmListViewModel", "Geofence sync timed out")
+    }
+    if (on) {
+        ProposalChecks.schedule(app, settingsStore.current().checkIntervalHours)
+    } else {
+        ProposalChecks.cancel(app)
+    }
 }
 
 fun newAlarm(snoozeMinutes: Int) = Alarm(

@@ -67,15 +67,18 @@ class AlarmScheduler(
     }
 
     /**
-     * Cancels the regular and snoozed rings of [alarmId], cached copies included. For deleting or
-     * switching off an alarm. Holds the reschedule lock, so a running [rescheduleAll] cannot put
-     * the alarm back into the cache.
+     * Cancels the regular and snoozed rings of [alarmId], cached copies and the snooze
+     * notification included. For deleting an alarm. Holds the reschedule lock, so a running
+     * [rescheduleAll] cannot put the alarm back into the cache.
      */
     suspend fun cancel(alarmId: Long) = lock.withLock {
         cancelRequest(context, requestCode(alarmId, snoozed = false))
-        cancelRequest(context, requestCode(alarmId, snoozed = true))
+        cancelSnoozeLocked(context, alarmId)
         cache.remove(alarmId)
     }
+
+    /** Cancels the pending snooze of [alarmId], if any. For switching off or editing an alarm. */
+    suspend fun cancelSnooze(alarmId: Long) = cancelSnooze(context, alarmId)
 
     /**
      * [first] and the rings after it up to [CACHE_DAYS] from [now], each computed by [nextRing]
@@ -132,9 +135,29 @@ class AlarmScheduler(
             setCached(context, next, snoozed = false, afterMillis)
         }
 
-        /** Registers again the cached snoozes still in the future, which a reboot or app update erased. */
+        /**
+         * Registers again the cached snoozes still in the future, which a reboot, an app update or
+         * a force stop erased, and shows their notification again.
+         */
         fun rescheduleCachedSnoozes(context: Context, nowMillis: Long) {
-            for (ring in RingCache(context).snoozes()) setCached(context, ring, snoozed = true, nowMillis)
+            for (ring in RingCache(context).snoozes()) {
+                if (ring.ringMillis <= nowMillis) continue
+                setCached(context, ring, snoozed = true, nowMillis)
+                SnoozeNotification.show(context, ring)
+            }
+        }
+
+        /**
+         * Cancels the pending snooze of [alarmId]: its AlarmManager alarm, its [RingCache] entry
+         * and its notification. Reads only [RingCache], so the Dismiss button of the snooze
+         * notification works before the first unlock too.
+         */
+        suspend fun cancelSnooze(context: Context, alarmId: Long) = lock.withLock { cancelSnoozeLocked(context, alarmId) }
+
+        private fun cancelSnoozeLocked(context: Context, alarmId: Long) {
+            cancelRequest(context, requestCode(alarmId, snoozed = true))
+            RingCache(context).removeSnooze(alarmId)
+            SnoozeNotification.cancel(context, alarmId)
         }
 
         /** Before the first unlock: snoozes [alarmId] with the ringing settings found in [RingCache]. */
@@ -144,8 +167,10 @@ class AlarmScheduler(
         }
 
         private fun scheduleSnooze(context: Context, alarmId: Long, at: Instant, template: CachedRing) {
-            RingCache(context).writeSnooze(template.copy(alarmId = alarmId, ringMillis = at.toEpochMilli()))
+            val ring = template.copy(alarmId = alarmId, ringMillis = at.toEpochMilli())
+            RingCache(context).writeSnooze(ring)
             set(context, alarmId, snoozed = true, at)
+            SnoozeNotification.show(context, ring)
         }
 
         private fun setCached(context: Context, ring: CachedRing, snoozed: Boolean, nowMillis: Long) {
