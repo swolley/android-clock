@@ -1,0 +1,57 @@
+package it.sveglialuoghi.ui
+
+import android.content.Intent
+import android.provider.AlarmClock
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.test.core.app.ActivityScenario
+import it.sveglialuoghi.MainActivity
+import it.sveglialuoghi.alarm.AlarmTestEnv
+import it.sveglialuoghi.alarm.SetAlarmActivity
+import it.sveglialuoghi.domain.Repeat
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class AlarmListSmokeTest {
+    @get:Rule val compose = createEmptyComposeRule()
+    private lateinit var env: AlarmTestEnv
+
+    @Before fun setUp() { env = AlarmTestEnv() }
+    @After fun tearDown() { env.close() }
+
+    @Test
+    fun listShowsStoredAlarmTime() {
+        runBlocking { env.repo.upsert(env.alarm(7, 30, Repeat.Daily)) }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithText("7:30", substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+    }
+
+    @Test
+    fun skipUiRequestSavesAndSchedules() {
+        val intent = Intent(AlarmClock.ACTION_SET_ALARM)
+            .setClass(env.context, SetAlarmActivity::class.java)
+            .putExtra(AlarmClock.EXTRA_HOUR, 6).putExtra(AlarmClock.EXTRA_MINUTES, 15)
+            .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+        ActivityScenario.launch<SetAlarmActivity>(intent).use {
+            val deadline = System.currentTimeMillis() + 5_000
+            while (env.shadowAlarmManager.nextScheduledAlarm == null && System.currentTimeMillis() < deadline) {
+                Thread.sleep(50)
+            }
+        }
+        val alarms = runBlocking { env.repo.allAlarms() }
+        assertEquals(1, alarms.size)
+        assertEquals(6, alarms[0].hour)
+        assertEquals(Repeat.Once, alarms[0].repeat)
+        assertEquals(true, env.shadowAlarmManager.nextScheduledAlarm != null)
+    }
+}

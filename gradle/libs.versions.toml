@@ -5,7 +5,7 @@ ksp = "2.3.16"
 composeBom = "2026.06.01" # pinned: newer BOMs need AGP 9.1+/compileSdk 37
 room = "2.8.5"
 workManager = "2.12.0"
-navigationCompose = "2.10.2"
+navigationCompose = "2.9.8" # pinned: 2.10 needs AGP 9.1+/compileSdk 37
 coreKtx = "1.17.0" # pinned: newer releases need AGP 9.1+/compileSdk 37
 activityCompose = "1.13.0"
 playServicesLocation = "21.4.0"
@@ -22,6 +22,8 @@ androidx-activity-compose = { module = "androidx.activity:activity-compose", ver
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 androidx-compose-ui = { module = "androidx.compose.ui:ui" }
 androidx-compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
+androidx-compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
+androidx-compose-material-icons-core = { module = "androidx.compose.material:material-icons-core" }
 androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
 androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigationCompose" }
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }

@@ -1,0 +1,71 @@
+package it.sveglialuoghi.ui
+
+import it.sveglialuoghi.domain.Alarm
+import it.sveglialuoghi.domain.Repeat
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
+
+class AlarmToggleTest {
+    private val zone = ZoneId.of("Europe/Rome")
+    private val now = ZonedDateTime.of(2026, 12, 18, 10, 0, 0, 0, zone)
+
+    private fun alarm(repeat: Repeat = Repeat.Daily, placeId: Long? = null, enabled: Boolean = true) = Alarm(
+        id = 1, hour = 7, minute = 30, label = "", repeat = repeat, enabled = enabled,
+        placeId = placeId, armedRing = null, skippedRing = Instant.EPOCH, ringtoneUri = null,
+        vibrate = true, gradualVolume = false, snoozeMinutes = 10,
+    )
+
+    @Test
+    fun normalAlarmTogglesEnabledAndClearsSkip() {
+        val off = toggleAlarm(alarm(), on = false, now = now, proposalsOn = false)
+        assertFalse(off.enabled)
+        assertNull(off.skippedRing)
+        val on = toggleAlarm(off, on = true, now = now, proposalsOn = false)
+        assertTrue(on.enabled)
+        assertNull(on.armedRing)
+    }
+
+    @Test
+    fun placeAlarmWithProposalsOffActsNormal() {
+        val off = toggleAlarm(alarm(placeId = 5), on = false, now = now, proposalsOn = false)
+        assertFalse(off.enabled)
+        assertNull(off.armedRing)
+    }
+
+    @Test
+    fun placeAlarmWithProposalsOnArmsNextRingAndLeavesEnabled() {
+        val next = ZonedDateTime.of(2026, 12, 19, 7, 30, 0, 0, zone).toInstant()
+        val on = toggleAlarm(alarm(placeId = 5), on = true, now = now, proposalsOn = true)
+        assertEquals(next, on.armedRing)
+        assertTrue(on.enabled)
+        assertNull(on.skippedRing)
+        val off = toggleAlarm(on, on = false, now = now, proposalsOn = true)
+        assertNull(off.armedRing)
+        assertTrue(off.enabled)
+    }
+
+    @Test
+    fun onDemandArmsNextHourMinute() {
+        val later = now.withHour(6).withMinute(0)
+        val on = toggleAlarm(alarm(Repeat.OnDemand), on = true, now = later, proposalsOn = false)
+        assertEquals(ZonedDateTime.of(2026, 12, 18, 7, 30, 0, 0, zone).toInstant(), on.armedRing)
+        val afterTime = toggleAlarm(alarm(Repeat.OnDemand), on = true, now = now, proposalsOn = false)
+        assertEquals(ZonedDateTime.of(2026, 12, 19, 7, 30, 0, 0, zone).toInstant(), afterTime.armedRing)
+    }
+
+    @Test
+    fun isOnReflectsArmedOrEnabled() {
+        assertTrue(isAlarmOn(alarm(), now, proposalsOn = false))
+        assertFalse(isAlarmOn(alarm(enabled = false), now, proposalsOn = false))
+        val place = alarm(placeId = 5)
+        assertFalse(isAlarmOn(place, now, proposalsOn = true))
+        assertTrue(isAlarmOn(place.copy(armedRing = now.plusHours(3).toInstant()), now, proposalsOn = true))
+        assertFalse(isAlarmOn(place.copy(armedRing = now.minusHours(3).toInstant()), now, proposalsOn = true))
+    }
+}
