@@ -27,15 +27,24 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import it.sveglialuoghi.R
 import it.sveglialuoghi.domain.Alarm
+import it.sveglialuoghi.domain.Place
 
 private const val LIST = "list"
 private const val EDIT = "edit/{id}"
 private const val PLACES = "places"
+private const val PLACE_EDIT = "place/{id}"
 private const val SETTINGS = "settings"
+
+private sealed interface PlaceLoad {
+    data object Loading : PlaceLoad
+    data object Missing : PlaceLoad
+    data class Ready(val place: Place?) : PlaceLoad
+}
 
 @Composable
 fun AppNavigation(viewModel: AlarmListViewModel = viewModel()) {
     val nav = rememberNavController()
+    val placesViewModel: PlacesViewModel = viewModel()
     NavHost(nav, startDestination = LIST) {
         composable(LIST) {
             AlarmListScreen(
@@ -60,8 +69,31 @@ fun AppNavigation(viewModel: AlarmListViewModel = viewModel()) {
                 )
             }
         }
-        // Placeholders: Task 7 (places) and Task 10 (settings) replace these.
-        composable(PLACES) { PlaceholderScreen(R.string.places_title) { nav.popBackStack() } }
+        composable(PLACES) {
+            PlacesScreen(
+                viewModel = placesViewModel,
+                onAdd = { nav.navigate("place/0") },
+                onEdit = { nav.navigate("place/$it") },
+                onBack = { nav.popBackStack() },
+            )
+        }
+        composable(PLACE_EDIT, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+            val id = entry.arguments?.getLong("id") ?: 0L
+            val loaded by produceState<PlaceLoad>(PlaceLoad.Loading, id) {
+                value = if (id == 0L) PlaceLoad.Ready(null) else placesViewModel.load(id)?.let { PlaceLoad.Ready(it) } ?: PlaceLoad.Missing
+            }
+            when (val l = loaded) {
+                PlaceLoad.Loading -> Unit
+                PlaceLoad.Missing -> LaunchedEffect(Unit) { nav.popBackStack() }
+                is PlaceLoad.Ready -> PlaceEditScreen(
+                    initial = l.place,
+                    onSave = { placesViewModel.save(it) { nav.popBackStack() } },
+                    onDelete = { placesViewModel.delete(id) { nav.popBackStack() } },
+                    onBack = { nav.popBackStack() },
+                )
+            }
+        }
+        // Placeholder: Task 10 (settings) replaces this.
         composable(SETTINGS) { PlaceholderScreen(R.string.settings_title) { nav.popBackStack() } }
     }
 }

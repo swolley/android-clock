@@ -42,4 +42,25 @@
     <string name="settings_title">Impostazioni</string>
     <string name="alarm_set_failed">Impossibile impostare la sveglia</string>
     <string name="label_and_repeat">%1$s, %2$s</string>
+    <string name="place_error_name">Inserisci un nome</string>
+    <string name="place_error_point">Scegli un punto sulla mappa</string>
+    <string name="place_error_radius">Il raggio deve essere tra 100 e 2000 m</string>
+    <string name="place_new">Nuovo luogo</string>
+    <string name="place_edit">Modifica luogo</string>
+    <string name="place_name">Nome</string>
+    <string name="place_radius">Raggio: %1$s</string>
+    <string name="radius_meters">%1$d m</string>
+    <string name="place_use_current">Usa posizione attuale</string>
+    <string name="place_delete_title">Eliminare il luogo?</string>
+    <string name="place_delete_message">Le sveglie collegate a \"%1$s\" verranno scollegate e resteranno sveglie normali.</string>
+    <string name="place_deleted">Luogo eliminato</string>
+    <string name="places_empty">Nessun luogo</string>
+    <string name="add_place">Aggiungi luogo</string>
+    <string name="location_denied">Permesso di posizione negato</string>
+    <string name="location_failed">Impossibile ottenere la posizione attuale</string>
+    <string name="map_description">Mappa: tocca per posizionare il segnaposto</string>
+    <plurals name="linked_alarms">
+        <item quantity="one">%d sveglia collegata</item>
+        <item quantity="other">%d sveglie collegate</item>
+    </plurals>
 </resources>
