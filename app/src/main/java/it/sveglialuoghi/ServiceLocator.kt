@@ -7,6 +7,10 @@ import it.sveglialuoghi.alarm.AlarmScheduler
 import it.sveglialuoghi.data.AlarmRepository
 import it.sveglialuoghi.data.AppDatabase
 import it.sveglialuoghi.data.SettingsStore
+import it.sveglialuoghi.location.FusedLocationSource
+import it.sveglialuoghi.location.LocationSource
+import it.sveglialuoghi.proposal.NoOpProposalNotifier
+import it.sveglialuoghi.proposal.ProposalNotifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,6 +45,23 @@ object ServiceLocator {
         context.applicationContext, repository(context), settings(context), clock(),
     )
 
+    /** Test seam for [locationSource]. */
+    @VisibleForTesting
+    @Volatile
+    var locationSourceOverride: LocationSource? = null
+
+    /** Test seam for [proposalNotifier]. */
+    @VisibleForTesting
+    @Volatile
+    var proposalNotifierOverride: ProposalNotifier? = null
+
+    fun locationSource(context: Context): LocationSource =
+        locationSourceOverride ?: FusedLocationSource(context.applicationContext)
+
+    /** Task 9 replaces the no-op with the proposal notification. */
+    @Suppress("UNUSED_PARAMETER")
+    fun proposalNotifier(context: Context): ProposalNotifier = proposalNotifierOverride ?: NoOpProposalNotifier
+
     /** The system clock in the current time zone, or the test clock. Safe before the first unlock. */
     fun clock(): Clock = clockOverride ?: Clock.systemDefaultZone()
 
@@ -56,5 +77,7 @@ object ServiceLocator {
         repository = null
         settings = null
         clockOverride = null
+        locationSourceOverride = null
+        proposalNotifierOverride = null
     }
 }

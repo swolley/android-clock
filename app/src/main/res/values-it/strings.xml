@@ -63,4 +63,12 @@
         <item quantity="other">%d sveglie collegate</item>
     </plurals>
     <string name="open_settings">Impostazioni</string>
+    <string name="proposals_location_denied">Le proposte per luogo richiedono la posizione precisa</string>
+    <string name="proposals_hint_no_location">Posizione non consentita: nessuna proposta. Tocca per aprire le impostazioni.</string>
+    <string name="proposals_hint_no_background">Posizione in background non consentita: le proposte arrivano solo con l\'app aperta. Tocca per aprire le impostazioni.</string>
+    <string name="proposals_hint_no_notifications">Notifiche disattivate: le proposte non possono essere mostrate. Tocca per aprire le impostazioni.</string>
+    <string name="background_location_title">Consenti la posizione sempre</string>
+    <string name="background_location_text">Per proporti le sveglie quando arrivi in uno dei tuoi luoghi, l\'app controlla la posizione anche quando è chiusa. Nella prossima schermata scegli \"Consenti sempre\". La posizione non lascia mai il telefono.</string>
+    <string name="continue_action">Continua</string>
+    <string name="not_now">Non ora</string>
 </resources>

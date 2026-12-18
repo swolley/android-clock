@@ -18,7 +18,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Place
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -112,8 +111,10 @@ fun AlarmListScreen(
             item {
                 ProposalsRow(
                     on = s.settings.proposalsOn,
+                    snackbar = snackbar,
                     onToggle = viewModel::onProposalsToggled,
                     onProposeNow = viewModel::onProposeNow,
+                    onPermissionChanged = viewModel::onLocationPermissionChanged,
                 )
             }
             items(s.alarms, key = { it.id }) { alarm ->
@@ -183,28 +184,6 @@ private fun NextAlarmHeader(s: ListState) {
         style = MaterialTheme.typography.titleLarge,
         modifier = Modifier.padding(vertical = 8.dp),
     )
-}
-
-@Composable
-private fun ProposalsRow(on: Boolean, onToggle: (Boolean) -> Unit, onProposeNow: () -> Unit) {
-    Column {
-        Row(
-            Modifier.fillMaxWidth().clickable { onToggle(!on) },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                stringResource(R.string.proposals_switch),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.weight(1f),
-            )
-            Switch(checked = on, onCheckedChange = onToggle)
-        }
-        if (on) {
-            Button(onClick = onProposeNow, modifier = Modifier.padding(top = 4.dp)) {
-                Text(stringResource(R.string.propose_now))
-            }
-        }
-    }
 }
 
 @Composable

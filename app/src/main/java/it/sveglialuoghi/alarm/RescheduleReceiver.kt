@@ -7,6 +7,8 @@ import android.content.Intent
 import android.util.Log
 import androidx.annotation.VisibleForTesting
 import it.sveglialuoghi.ServiceLocator
+import it.sveglialuoghi.location.GeofenceRegistrar
+import it.sveglialuoghi.location.ProposalChecks
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -85,6 +87,31 @@ class RescheduleReceiver : BroadcastReceiver() {
                 Log.e(TAG, "Reschedule from Room failed after $action; using the ring cache", e)
                 AlarmScheduler.scheduleCachedRings(context, nowMillis)
             }
+            // After the alarms, which matter more. Geofences are gone after a reboot.
+            try {
+                proposalSync(context)
+            } catch (e: Exception) {
+                Log.e(TAG, "Proposal checks setup failed after $action", e)
+            }
         }
+
+        /** Geofences and the periodic check, as the proposals setting wants them. */
+        private suspend fun syncProposalChecks(context: Context) {
+            GeofenceRegistrar.sync(context)
+            val settings = ServiceLocator.settings(context).current()
+            if (settings.proposalsOn) {
+                ProposalChecks.schedule(context, settings.checkIntervalHours)
+            } else {
+                ProposalChecks.cancel(context)
+            }
+        }
+
+        @VisibleForTesting
+        val DEFAULT_PROPOSAL_SYNC: suspend (Context) -> Unit = { syncProposalChecks(it) }
+
+        /** Seam for tests: geofences and periodic checks. */
+        @VisibleForTesting
+        @Volatile
+        var proposalSync: suspend (Context) -> Unit = DEFAULT_PROPOSAL_SYNC
     }
 }

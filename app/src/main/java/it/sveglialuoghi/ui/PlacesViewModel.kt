@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import it.sveglialuoghi.ServiceLocator
 import it.sveglialuoghi.domain.Place
+import it.sveglialuoghi.location.GeofenceRegistrar
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -62,7 +63,5 @@ class PlacesViewModel(app: Application) : AndroidViewModel(app) {
         onDone()
     }
 
-    private fun onPlacesChanged() {
-        // Task 8: GeofenceRegistrar.sync(getApplication())
-    }
+    private suspend fun onPlacesChanged() = GeofenceRegistrar.sync(getApplication())
 }

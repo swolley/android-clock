@@ -10,6 +10,8 @@ import it.sveglialuoghi.domain.Place
 import it.sveglialuoghi.domain.Repeat
 import it.sveglialuoghi.domain.nextRing
 import it.sveglialuoghi.domain.scheduledRings
+import it.sveglialuoghi.location.GeofenceRegistrar
+import it.sveglialuoghi.location.ProposalChecks
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.delay
@@ -115,16 +117,33 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
         onDone()
     }
 
-    /** Task 8 extends this: permissions, geofences and background work. */
+    /**
+     * The single entry point of the "Place suggestions" switch. The screen asks for the location
+     * permissions before switching on; without background location the checks still run and find
+     * no position unless the app is open. Runs in the app scope so it completes if the screen closes.
+     */
     fun onProposalsToggled(on: Boolean) {
-        viewModelScope.launch {
+        val app = getApplication<Application>()
+        ServiceLocator.appScope().launch {
             settingsStore.update { it.copy(proposalsOn = on) }
-            reschedule()
+            GeofenceRegistrar.sync(app) // registers the places, or removes them all when off
+            if (on) {
+                ProposalChecks.schedule(app, settingsStore.current().checkIntervalHours)
+            } else {
+                ProposalChecks.cancel(app)
+            }
+            ServiceLocator.scheduler(app).rescheduleAll()
         }
     }
 
-    /** Task 8 fills this in: run a proposal check now. */
-    fun onProposeNow() = Unit
+    /** Location permissions changed while the app was away (e.g. "Allow all the time" in settings). */
+    fun onLocationPermissionChanged() {
+        val app = getApplication<Application>()
+        ServiceLocator.appScope().launch { GeofenceRegistrar.sync(app) }
+    }
+
+    /** A proposal check right now. */
+    fun onProposeNow() = ProposalChecks.runNow(getApplication())
 }
 
 fun newAlarm(snoozeMinutes: Int) = Alarm(
