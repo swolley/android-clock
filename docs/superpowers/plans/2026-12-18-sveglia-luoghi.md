@@ -180,6 +180,39 @@ A proposal is made for each `(alarm, ring)` where: the alarm's `placeId` is in `
 - [ ] **Step 4:** Run. Expected: PASS. Run `./gradlew assembleDebug`. Expected: BUILD SUCCESSFUL.
 - [ ] **Step 5:** Commit.
 
+### Task 5b: Alarms survive a reboot before the first unlock
+
+Added after Task 5: after a reboot, Android only lets the app read its normal storage once the user has unlocked the phone. If the phone restarts overnight, for example for an update, no alarm would be set until the user unlocks it.
+
+**Files:**
+- Create: `app/src/main/java/it/sveglialuoghi/alarm/RingCache.kt`
+- Modify: `alarm/AlarmScheduler.kt`, `alarm/RescheduleReceiver.kt`, `alarm/AlarmReceiver.kt`, `alarm/RingingService.kt`, `alarm/RingingActivity.kt`, `alarm/AlarmActions.kt`, `AndroidManifest.xml`
+- Test: `app/src/test/java/it/sveglialuoghi/alarm/RingCacheTest.kt`, `alarm/DirectBootTest.kt`
+
+**Interfaces:**
+- Consumes: `AlarmScheduler.rescheduleAll()`, `AlarmActions`.
+- Produces:
+  - `data class CachedRing(val alarmId: Long, val ringMillis: Long, val label: String, val ringtoneUri: String?, val vibrate: Boolean, val gradualVolume: Boolean, val snoozeMinutes: Int)`
+  - `class RingCache(context: Context)` storing its data in device-protected storage (`context.createDeviceProtectedStorageContext()`), with `fun write(rings: List<CachedRing>)`, `fun read(): List<CachedRing>`, `fun get(alarmId: Long): CachedRing?`. JSON in a small file or SharedPreferences.
+
+Rules:
+- `rescheduleAll()` writes one `CachedRing` per alarm it schedules. Snoozes are also written, with the snooze ring time.
+- `RescheduleReceiver`, `AlarmReceiver`, `RingingService` and `RingingActivity` are `android:directBootAware="true"`.
+- On `LOCKED_BOOT_COMPLETED`, or whenever the user is still locked (`UserManager.isUserUnlocked() == false`), the receiver schedules the future rings from `RingCache` with `setAlarmClock` and the same request codes. It does not touch Room.
+- If ringing starts while the user is locked, the service and activity read label, ringtone, vibration and snooze from `RingCache`.
+- If stop or snooze happens while locked, update `RingCache` only. Mark that state as pending, and apply it to Room on `BOOT_COMPLETED` or `USER_UNLOCKED` by calling the normal `AlarmActions` path, then `rescheduleAll()`.
+- On `BOOT_COMPLETED` the normal `rescheduleAll()` runs and rewrites the cache.
+
+- [ ] **Step 1:** Write failing tests:
+  - `cache_round_trip`.
+  - `rescheduleAll_writes_cache`.
+  - `locked_boot_schedules_from_cache`: Robolectric with a locked user state (`ShadowUserManager.setUserUnlocked(false)`), cache holding one future ring, `LOCKED_BOOT_COMPLETED` broadcast → `nextAlarmClock.triggerTime` equals that ring.
+  - `past_cached_rings_ignored`.
+- [ ] **Step 2:** Run `./gradlew testDebugUnitTest --tests '*alarm*'`. Expected: FAIL.
+- [ ] **Step 3:** Implement.
+- [ ] **Step 4:** Run `./gradlew testDebugUnitTest assembleDebug`. Expected: PASS, BUILD SUCCESSFUL.
+- [ ] **Step 5:** Commit.
+
 ### Task 6: Alarm screens and system alarm requests
 
 **Files:**
@@ -199,6 +232,8 @@ List screen:
 - Floating "+" button. Top bar menu: "Luoghi", "Impostazioni".
 - "Proposte per luogo" switch at the top of the list. When on: a "Proponi ora" button.
 - Swipe or long-press to delete, with "Annulla" in a snackbar.
+
+Deleting an alarm calls `scheduler.cancel(alarmId)` (added in Task 5). Every save, toggle and delete ends with `scheduler.rescheduleAll()`.
 
 Edit screen: time picker (Material 3 `TimePicker`), label, repeat chips (Una volta / Ogni giorno / Lun-Ven / Giorni / Solo su richiesta, plus day chips L M M G V S D), ringtone picker (`RingtoneManager.ACTION_RINGTONE_PICKER`, type alarm), vibration switch, gradual volume switch, snooze minutes (5, 10, 15, 20, 30), place dropdown ("Nessun luogo" plus places). Saving calls `scheduler.rescheduleAll()`.
 
@@ -303,6 +338,7 @@ Notification copy:
   - "Permesso sveglie esatte mancante."
   - "La sveglia non può aprirsi a schermo intero."
   - "Ottimizzazione batteria attiva: OnePlus potrebbe bloccare le sveglie."
+  - "Il volume della sveglia è a zero." (`AudioManager.getStreamVolume(STREAM_ALARM) == 0`; add `alarmVolumeZero: Boolean` to `ReliabilityState`, last in priority)
 
 Onboarding, shown once:
 1. Notifications permission.
