@@ -7,6 +7,8 @@ import it.sveglialuoghi.domain.ProposalKey
 import it.sveglialuoghi.domain.Repeat
 import it.sveglialuoghi.domain.Alarm
 import it.sveglialuoghi.domain.scheduledRings
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZonedDateTime
 
@@ -23,14 +25,17 @@ object ProposalActions {
         if (!ServiceLocator.settings(context).current().proposalsOn) return false
         val repo = ServiceLocator.repository(context)
         val now = ZonedDateTime.now(ServiceLocator.clock())
-        var armed = false
-        repo.update(alarmId) { alarm ->
-            if (alarm.placeId != placeId || !alarm.isScheduledRing(ring, now)) return@update alarm
-            armed = true
-            alarm.copy(armedRing = ring, skippedRing = alarm.skippedRing.takeUnless { it == ring })
+        // Not cancellable: a time limit must never leave the update without its reschedule.
+        return withContext(NonCancellable) {
+            var armed = false
+            repo.update(alarmId) { alarm ->
+                if (alarm.placeId != placeId || !alarm.isScheduledRing(ring, now)) return@update alarm
+                armed = true
+                alarm.copy(armedRing = ring, skippedRing = alarm.skippedRing.takeUnless { it == ring })
+            }
+            if (armed) ServiceLocator.scheduler(context).rescheduleAll()
+            armed
         }
-        if (armed) ServiceLocator.scheduler(context).rescheduleAll()
-        return armed
     }
 
     /**
@@ -56,21 +61,24 @@ object ProposalActions {
         val proposalsOn = ServiceLocator.settings(context).current().proposalsOn
         val now = ZonedDateTime.now(ServiceLocator.clock())
         val ring = conflict.ring.toInstant()
-        var changed = false
-        repo.update(conflict.alarm.id) { alarm ->
-            val actsAsNormal = (alarm.placeId == null || !proposalsOn) && alarm.repeat != Repeat.OnDemand
-            val stillRings = alarm.armedRing == ring ||
-                (actsAsNormal && alarm.enabled && alarm.skippedRing != ring && alarm.isScheduledRing(ring, now))
-            if (!stillRings) return@update alarm
-            changed = true
-            when {
-                alarm.armedRing == ring -> alarm.copy(armedRing = null)
-                alarm.repeat == Repeat.Once -> alarm.copy(enabled = false)
-                else -> alarm.copy(skippedRing = ring)
+        // Not cancellable: a closed screen must never leave the update without its reschedule.
+        return withContext(NonCancellable) {
+            var changed = false
+            repo.update(conflict.alarm.id) { alarm ->
+                val actsAsNormal = (alarm.placeId == null || !proposalsOn) && alarm.repeat != Repeat.OnDemand
+                val stillRings = alarm.armedRing == ring ||
+                    (actsAsNormal && alarm.enabled && alarm.skippedRing != ring && alarm.isScheduledRing(ring, now))
+                if (!stillRings) return@update alarm
+                changed = true
+                when {
+                    alarm.armedRing == ring -> alarm.copy(armedRing = null)
+                    alarm.repeat == Repeat.Once -> alarm.copy(enabled = false)
+                    else -> alarm.copy(skippedRing = ring)
+                }
             }
+            if (changed) ServiceLocator.scheduler(context).rescheduleAll()
+            changed
         }
-        if (changed) ServiceLocator.scheduler(context).rescheduleAll()
-        return changed
     }
 
     /** True if [ring] is one of the alarm's scheduled rings after [now]. */

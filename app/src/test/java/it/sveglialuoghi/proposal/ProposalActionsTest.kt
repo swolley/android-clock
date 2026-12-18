@@ -7,6 +7,10 @@ import it.sveglialuoghi.domain.Place
 import it.sveglialuoghi.domain.Proposal
 import it.sveglialuoghi.domain.ProposalKey
 import it.sveglialuoghi.domain.Repeat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -42,6 +46,19 @@ class ProposalActionsTest {
         assertTrue(ProposalActions.arm(env.context, id, place.id, ring))
         assertEquals(ring, env.repo.get(id)!!.armedRing)
         assertEquals(ring.toEpochMilli(), env.alarmManager.nextAlarmClock.triggerTime)
+    }
+
+    @Test
+    fun arm_cancelled_after_the_update_still_reschedules() = runBlocking {
+        val (id, place) = placeAlarm()
+        val ring = todayAt18.toInstant()
+        // As when the receiver's time limit cancels the work right after the database update.
+        val job = launch(Dispatchers.IO) { ProposalActions.arm(env.context, id, place.id, ring) }
+        val deadline = System.currentTimeMillis() + 10_000
+        while (env.repo.get(id)!!.armedRing == null && System.currentTimeMillis() < deadline) Thread.sleep(1)
+        job.cancelAndJoin()
+        assertEquals(ring, env.repo.get(id)!!.armedRing)
+        assertEquals(ring.toEpochMilli(), env.alarmManager.nextAlarmClock?.triggerTime)
     }
 
     @Test

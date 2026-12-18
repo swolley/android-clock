@@ -13,6 +13,7 @@ import it.sveglialuoghi.domain.Repeat
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -35,6 +36,20 @@ class AlarmListSmokeTest {
                 compose.onAllNodesWithText("7:30", substring = true).fetchSemanticsNodes().isNotEmpty()
             }
         }
+    }
+
+    @Test
+    fun openingTheAppRegistersAlarmsAgain() {
+        // As after a force stop: the alarm is stored but nothing is registered or cached.
+        runBlocking { env.repo.upsert(env.alarm(7, 30, Repeat.Daily)) }
+        assertEquals(0, RingCache(env.context).read().size)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            val deadline = System.currentTimeMillis() + 10_000
+            while (RingCache(env.context).read().isEmpty() && System.currentTimeMillis() < deadline) {
+                Thread.sleep(50)
+            }
+        }
+        assertTrue(RingCache(env.context).read().isNotEmpty())
     }
 
     @Test

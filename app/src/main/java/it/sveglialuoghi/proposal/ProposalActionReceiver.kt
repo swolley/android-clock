@@ -19,7 +19,8 @@ class ProposalActionReceiver : BroadcastReceiver() {
         val pending = goAsync()
         ServiceLocator.appScope().launch {
             try {
-                // A broadcast may run for about 10 seconds after goAsync.
+                // A broadcast may run for about 10 seconds after goAsync. A database update that
+                // has started still gets its reschedule: ProposalActions runs both uncancellably.
                 withTimeoutOrNull(WORK_TIMEOUT_MILLIS) { handle(context.applicationContext, intent) }
                     ?: Log.w(TAG, "Proposal action ${intent.action} timed out")
             } catch (e: Exception) {
