@@ -115,12 +115,14 @@ class DirectBootTest {
     }
 
     @Test
-    fun stale_pending_ring_dropped() = runTest {
+    fun stale_pending_ring_still_applied() = runTest {
+        // A Once alarm that rang while locked more than a day ago must not ring again.
         val id = env.repo.upsert(env.alarm(9, 0, Repeat.Once))
         cache.addPending(PendingRing(id, env.now.minusDays(2).toInstant().toEpochMilli()))
         RescheduleReceiver.handle(env.context, Intent.ACTION_BOOT_COMPLETED)
-        assertTrue(env.repo.get(id)!!.enabled)
+        assertFalse(env.repo.get(id)!!.enabled)
         assertTrue(cache.pending().isEmpty())
+        assertTrue(env.shadowAlarmManager.scheduledAlarms.isEmpty())
     }
 
     @Test

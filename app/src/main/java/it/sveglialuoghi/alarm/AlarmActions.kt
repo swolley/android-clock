@@ -62,23 +62,21 @@ object AlarmActions {
     /**
      * Applies to Room the regular rings that rang before the first unlock, through [onRang].
      * Needs the user unlocked. [onRang] is idempotent, so a replay that runs twice is harmless.
-     * Pending rings older than [PENDING_MAX_AGE] are dropped without replay.
+     * Every pending ring is applied, however old: a `Once` alarm that rang must not ring again.
+     * One that fails is kept for the next try, unless it is older than [PENDING_MAX_AGE]: then
+     * it has been failing for long and is dropped, so it cannot fail forever.
      */
     suspend fun replayPending(context: Context) {
         val cache = RingCache(context)
         val done = mutableListOf<PendingRing>()
         val staleBefore = ServiceLocator.clock().instant().minus(PENDING_MAX_AGE).toEpochMilli()
         for (pending in cache.pending()) {
-            if (pending.ringMillis < staleBefore) {
-                // Too old to still mean anything (a replay that kept failing): dropped.
-                done += pending
-                continue
-            }
             try {
                 onRang(context, pending.alarmId, Instant.ofEpochMilli(pending.ringMillis))
                 done += pending
             } catch (e: Exception) {
                 Log.e("AlarmActions", "Could not apply the locked ring of alarm ${pending.alarmId}", e)
+                if (pending.ringMillis < staleBefore) done += pending
             }
         }
         cache.removePending(done)
