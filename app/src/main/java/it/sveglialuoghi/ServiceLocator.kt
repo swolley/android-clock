@@ -30,9 +30,11 @@ object ServiceLocator {
      * current time zone after TIMEZONE_CHANGED.
      */
     fun scheduler(context: Context): AlarmScheduler = AlarmScheduler(
-        context.applicationContext, repository(context), settings(context),
-        clockOverride ?: Clock.systemDefaultZone(),
+        context.applicationContext, repository(context), settings(context), clock(),
     )
+
+    /** The system clock in the current time zone, or the test clock. Safe before the first unlock. */
+    fun clock(): Clock = clockOverride ?: Clock.systemDefaultZone()
 
     @VisibleForTesting
     fun installForTest(repository: AlarmRepository, settings: SettingsStore, clock: Clock) = synchronized(this) {

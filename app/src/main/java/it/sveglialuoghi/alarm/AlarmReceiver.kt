@@ -12,6 +12,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import it.sveglialuoghi.R
 import it.sveglialuoghi.ServiceLocator
+import it.sveglialuoghi.data.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -112,13 +113,22 @@ class AlarmReceiver : BroadcastReceiver() {
                     // A snoozed ring changes nothing: the regular ring already updated the alarm.
                     if (!intent.getBooleanExtra(EXTRA_SNOOZED, false)) {
                         val ringAt = intent.getLongExtra(EXTRA_RING_AT, System.currentTimeMillis())
-                        AlarmActions.onRang(context, alarmId, Instant.ofEpochMilli(ringAt))
+                        if (context.isUserUnlocked()) {
+                            AlarmActions.onRang(context, alarmId, Instant.ofEpochMilli(ringAt))
+                        } else {
+                            // Room is unreadable before the first unlock: applied on BOOT_COMPLETED.
+                            RingCache(context).addPending(PendingRing(alarmId, ringAt))
+                        }
                     }
                 }
                 ACTION_STOP -> AlarmActions.stop(context, alarmId)
                 ACTION_SNOOZE -> {
-                    val minutes = ServiceLocator.repository(context).get(alarmId)?.snoozeMinutes
-                        ?: ServiceLocator.settings(context).current().defaultSnoozeMinutes
+                    val minutes = if (context.isUserUnlocked()) {
+                        ServiceLocator.repository(context).get(alarmId)?.snoozeMinutes
+                            ?: ServiceLocator.settings(context).current().defaultSnoozeMinutes
+                    } else {
+                        RingCache(context).get(alarmId)?.snoozeMinutes ?: Settings().defaultSnoozeMinutes
+                    }
                     AlarmActions.snooze(context, alarmId, minutes)
                 }
             }

@@ -27,8 +27,11 @@
             </intent-filter>
         </activity>
 
+        <!-- Direct-boot aware: alarms are set and ring after a reboot before the first unlock,
+             using only the device-protected RingCache. -->
         <activity
             android:name=".alarm.RingingActivity"
+            android:directBootAware="true"
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleInstance"
@@ -36,16 +39,19 @@
 
         <service
             android:name=".alarm.RingingService"
+            android:directBootAware="true"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
         <receiver
             android:name=".alarm.AlarmReceiver"
+            android:directBootAware="true"
             android:exported="false" />
 
         <!-- Exported so the system can deliver these broadcasts; the receiver only reschedules. -->
         <receiver
             android:name=".alarm.RescheduleReceiver"
+            android:directBootAware="true"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

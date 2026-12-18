@@ -13,8 +13,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
- * Re-registers all alarms after boot, clock or time zone changes, app updates and exact-alarm
- * permission changes. The manifest limits it to those system broadcasts.
+ * Re-registers all alarms after boot (also before the first unlock: it is direct-boot aware),
+ * clock or time zone changes, app updates and exact-alarm permission changes. The manifest
+ * limits it to those system broadcasts.
  */
 class RescheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -44,9 +45,31 @@ class RescheduleReceiver : BroadcastReceiver() {
         )
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+        /** Actions after which AlarmManager has lost every alarm, snoozes included. */
+        private val ERASING_ACTIONS = setOf(
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_LOCKED_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+        )
+
+        /**
+         * Before the first unlock only [RingCache] is readable: its future rings are registered and
+         * Room is not touched. Once unlocked, rings that rang while locked are applied to Room
+         * first, then everything is rescheduled from Room. ACTION_USER_UNLOCKED is not used: it is
+         * delivered only to registered receivers, never to manifest ones, while BOOT_COMPLETED is
+         * sent after the first unlock.
+         */
         @VisibleForTesting
         suspend fun handle(context: Context, action: String) {
-            if (action in ACTIONS) ServiceLocator.scheduler(context).rescheduleAll()
+            if (action !in ACTIONS) return
+            val nowMillis = ServiceLocator.clock().millis()
+            if (!context.isUserUnlocked()) {
+                AlarmScheduler.scheduleFromCache(context, nowMillis)
+                return
+            }
+            AlarmActions.replayPending(context)
+            ServiceLocator.scheduler(context).rescheduleAll()
+            if (action in ERASING_ACTIONS) AlarmScheduler.rescheduleCachedSnoozes(context, nowMillis)
         }
     }
 }

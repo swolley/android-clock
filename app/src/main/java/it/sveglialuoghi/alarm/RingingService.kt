@@ -32,8 +32,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import it.sveglialuoghi.R
 import it.sveglialuoghi.ServiceLocator
-import it.sveglialuoghi.domain.Alarm
-import it.sveglialuoghi.domain.displayName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -48,6 +46,14 @@ import java.util.Date
 
 /** What is ringing now, observed by [RingingActivity] and [AlarmActions.stop]. */
 data class Ringing(val alarmId: Long, val title: String)
+
+/** How an alarm rings, from Room or, before the first unlock, from [RingCache]. */
+internal data class RingSettings(val label: String, val ringtoneUri: String?, val vibrate: Boolean, val gradualVolume: Boolean) {
+    companion object {
+        /** When nothing can be read: the default name, sound and vibration. */
+        val DEFAULT = RingSettings(label = "", ringtoneUri = null, vibrate = true, gradualVolume = false)
+    }
+}
 
 /**
  * Foreground service that plays the alarm. One alarm rings at a time: a new ring replaces the
@@ -94,21 +100,19 @@ class RingingService : Service() {
         handler.postDelayed(autoStop, AUTO_STOP_MS)
 
         scope.launch {
-            val loaded = loadAlarm(alarmId)
+            val ring = withContext(Dispatchers.IO) { loadRing(this@RingingService, alarmId) }
             if (token != startToken) return@launch // A newer start replaced this one.
-            if (loaded is Loaded.Deleted) {
+            if (ring == null) {
                 Log.w(TAG, "Alarm $alarmId no longer exists; not ringing")
                 stopSelf()
                 return@launch
             }
-            val alarm = (loaded as? Loaded.Found)?.alarm
-            val title = alarm?.displayName(defaultTitle) ?: defaultTitle
+            val title = ring.label.ifBlank { defaultTitle }
             mutableCurrent.value = Ringing(alarmId, title)
             goForeground(alarmId, title)
-            // If the alarm could not be read, ring anyway with the defaults.
             stopSounds()
-            startSound(alarm?.ringtoneUri, gradual = alarm?.gradualVolume ?: false)
-            if (alarm?.vibrate != false) startVibration()
+            startSound(ring.ringtoneUri, gradual = ring.gradualVolume)
+            if (ring.vibrate) startVibration()
         }
         // If the process dies while ringing, the system restarts the service with the same intent.
         return START_REDELIVER_INTENT
@@ -123,24 +127,6 @@ class RingingService : Service() {
         wakeLock?.takeIf { it.isHeld }?.release()
         wakeLock = null
         super.onDestroy()
-    }
-
-    private sealed interface Loaded {
-        data class Found(val alarm: Alarm) : Loaded
-        object Deleted : Loaded
-        object Unknown : Loaded
-    }
-
-    private suspend fun loadAlarm(alarmId: Long): Loaded = try {
-        withContext(Dispatchers.IO) {
-            withTimeoutOrNull(LOAD_TIMEOUT_MS) {
-                ServiceLocator.repository(this@RingingService).get(alarmId)
-                    ?.let { Loaded.Found(it) } ?: Loaded.Deleted
-            } ?: Loaded.Unknown
-        }
-    } catch (e: Exception) {
-        Log.e(TAG, "Could not read alarm $alarmId", e)
-        Loaded.Unknown
     }
 
     /** A fresh lock per start, so a ring that replaces another gets its full 10 minutes. */
@@ -300,6 +286,67 @@ class RingingService : Service() {
 
         private val mutableCurrent = MutableStateFlow<Ringing?>(null)
         val current: StateFlow<Ringing?> = mutableCurrent.asStateFlow()
+
+        /**
+         * The ringing settings of [alarmId], or null if the alarm was deleted. Before the first
+         * unlock Room and DataStore are never touched: the settings come from [RingCache]. If
+         * nothing can be read, the defaults: the alarm rings anyway. A cached snooze that is due
+         * has now rung and is removed from the cache.
+         */
+        @VisibleForTesting
+        internal suspend fun loadRing(context: Context, alarmId: Long): RingSettings? {
+            val cache = try {
+                RingCache(context)
+            } catch (e: Exception) {
+                Log.e(TAG, "Ring cache unavailable", e)
+                null
+            }
+            val unlocked = try {
+                context.isUserUnlocked()
+            } catch (e: Exception) {
+                false
+            }
+            if (unlocked) {
+                when (val fromRoom = readRoom(context, alarmId)) {
+                    is FromRoom.Found -> return fromRoom.settings.also { removeDueSnooze(cache, alarmId) }
+                    FromRoom.Deleted -> return null.also { removeDueSnooze(cache, alarmId) }
+                    FromRoom.Unknown -> Unit // Fall back to the cache.
+                }
+            }
+            val cached = try {
+                cache?.get(alarmId)
+            } catch (e: Exception) {
+                Log.e(TAG, "Could not read cached alarm $alarmId", e)
+                null
+            }
+            removeDueSnooze(cache, alarmId)
+            return cached?.let { RingSettings(it.label, it.ringtoneUri, it.vibrate, it.gradualVolume) } ?: RingSettings.DEFAULT
+        }
+
+        private sealed interface FromRoom {
+            data class Found(val settings: RingSettings) : FromRoom
+            object Deleted : FromRoom
+            object Unknown : FromRoom
+        }
+
+        private suspend fun readRoom(context: Context, alarmId: Long): FromRoom = try {
+            withTimeoutOrNull(LOAD_TIMEOUT_MS) {
+                ServiceLocator.repository(context).get(alarmId)
+                    ?.let { FromRoom.Found(RingSettings(it.label, it.ringtoneUri, it.vibrate, it.gradualVolume)) }
+                    ?: FromRoom.Deleted
+            } ?: FromRoom.Unknown
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not read alarm $alarmId", e)
+            FromRoom.Unknown
+        }
+
+        private fun removeDueSnooze(cache: RingCache?, alarmId: Long) {
+            try {
+                cache?.removeSnooze(alarmId, dueBy = ServiceLocator.clock().millis())
+            } catch (e: Exception) {
+                Log.e(TAG, "Could not update the ring cache", e)
+            }
+        }
 
         @VisibleForTesting
         fun setCurrentForTest(ringing: Ringing?) {
