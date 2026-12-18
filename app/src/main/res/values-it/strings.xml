@@ -53,7 +53,6 @@
     <string name="place_use_current">Usa posizione attuale</string>
     <string name="place_delete_title">Eliminare il luogo?</string>
     <string name="place_delete_message">Le sveglie collegate a \"%1$s\" verranno scollegate e resteranno sveglie normali.</string>
-    <string name="place_deleted">Luogo eliminato</string>
     <string name="places_empty">Nessun luogo</string>
     <string name="add_place">Aggiungi luogo</string>
     <string name="location_denied">Permesso di posizione negato</string>
@@ -63,4 +62,5 @@
         <item quantity="one">%d sveglia collegata</item>
         <item quantity="other">%d sveglie collegate</item>
     </plurals>
+    <string name="open_settings">Impostazioni</string>
 </resources>

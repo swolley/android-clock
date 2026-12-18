@@ -53,7 +53,6 @@
     <string name="place_use_current">Use current location</string>
     <string name="place_delete_title">Delete place?</string>
     <string name="place_delete_message">Alarms linked to \"%1$s\" will be unlinked and stay as normal alarms.</string>
-    <string name="place_deleted">Place deleted</string>
     <string name="places_empty">No places yet</string>
     <string name="add_place">Add place</string>
     <string name="location_denied">Location permission denied</string>
@@ -63,4 +62,5 @@
         <item quantity="one">%d linked alarm</item>
         <item quantity="other">%d linked alarms</item>
     </plurals>
+    <string name="open_settings">Settings</string>
 </resources>

@@ -2,7 +2,12 @@ package it.sveglialuoghi.ui
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,6 +31,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -37,11 +43,13 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
@@ -64,6 +72,12 @@ fun validatePlace(name: String, lat: Double?, lon: Double?, radius: Int): Int? =
     else -> null
 }
 
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
 private fun hasLocationPermission(context: Context) =
     ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -72,6 +86,7 @@ private fun hasLocationPermission(context: Context) =
 @Composable
 fun PlaceEditScreen(
     initial: Place?,
+    busy: Boolean,
     onSave: (Place) -> Unit,
     onDelete: () -> Unit,
     onBack: () -> Unit,
@@ -79,10 +94,10 @@ fun PlaceEditScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    var name by remember { mutableStateOf(initial?.name.orEmpty()) }
-    var lat by remember { mutableStateOf(initial?.lat) }
-    var lon by remember { mutableStateOf(initial?.lon) }
-    var radius by remember { mutableFloatStateOf((initial?.radiusMeters ?: DEFAULT_RADIUS).toFloat()) }
+    var name by rememberSaveable(initial?.id) { mutableStateOf(initial?.name.orEmpty()) }
+    var lat by rememberSaveable(initial?.id) { mutableStateOf(initial?.lat) }
+    var lon by rememberSaveable(initial?.id) { mutableStateOf(initial?.lon) }
+    var radius by rememberSaveable(initial?.id) { mutableFloatStateOf((initial?.radiusMeters ?: DEFAULT_RADIUS).toFloat()) }
     var showError by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var focus by remember { mutableStateOf<MapFocus?>(null) }
@@ -91,6 +106,7 @@ fun PlaceEditScreen(
     val error = validatePlace(name, lat, lon, radiusInt)
 
     val deniedText = stringResource(R.string.location_denied)
+    val settingsText = stringResource(R.string.open_settings)
     val failedText = stringResource(R.string.location_failed)
     val fusedClient = remember { LocationServices.getFusedLocationProviderClient(context) }
     val cancellation = remember { CancellationTokenSource() }
@@ -122,7 +138,26 @@ fun PlaceEditScreen(
     }
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        if (result.values.any { it }) fetchCurrent() else scope.launch { snackbar.showSnackbar(deniedText) }
+        if (result.values.any { it }) {
+            fetchCurrent()
+        } else {
+            val activity = context.findActivity()
+            val permanent = activity != null &&
+                !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.ACCESS_FINE_LOCATION)
+            scope.launch {
+                if (permanent) {
+                    val r = snackbar.showSnackbar(deniedText, actionLabel = settingsText)
+                    if (r == SnackbarResult.ActionPerformed) {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                } else {
+                    snackbar.showSnackbar(deniedText)
+                }
+            }
+        }
     }
 
     Scaffold(
@@ -137,11 +172,11 @@ fun PlaceEditScreen(
                 },
                 actions = {
                     if (initial != null) {
-                        IconButton(onClick = { confirmDelete = true }) {
+                        IconButton(enabled = !busy, onClick = { confirmDelete = true }) {
                             Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete))
                         }
                     }
-                    TextButton(onClick = {
+                    TextButton(enabled = !busy, onClick = {
                         if (error != null) {
                             showError = true
                         } else {

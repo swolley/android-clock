@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import it.sveglialuoghi.ServiceLocator
 import it.sveglialuoghi.domain.Place
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -21,15 +22,40 @@ class PlacesViewModel(app: Application) : AndroidViewModel(app) {
         places.map { p -> PlaceRow(p, alarms.count { it.placeId == p.id }) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    suspend fun load(id: Long): Place? = repo.allPlaces().firstOrNull { it.id == id }
+    private val guard = OperationGuard()
+    private val _busy = MutableStateFlow(false)
 
-    fun save(place: Place, onDone: () -> Unit) = viewModelScope.launch {
+    /** True from the moment save or delete starts until the edit screen is opened again (or it fails). */
+    val busy: StateFlow<Boolean> = _busy
+
+    /** Loads a place for the edit screen; opening the screen re-enables save and delete. */
+    suspend fun load(id: Long): Place? {
+        guard.reset()
+        _busy.value = false
+        return repo.allPlaces().firstOrNull { it.id == id }
+    }
+
+    private fun launchGuarded(block: suspend () -> Unit) {
+        if (!guard.tryStart()) return
+        _busy.value = true
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: Throwable) {
+                guard.reset()
+                _busy.value = false
+                throw e
+            }
+        }
+    }
+
+    fun save(place: Place, onDone: () -> Unit) = launchGuarded {
         repo.upsertPlace(place)
         onPlacesChanged()
         onDone()
     }
 
-    fun delete(id: Long, onDone: () -> Unit) = viewModelScope.launch {
+    fun delete(id: Long, onDone: () -> Unit) = launchGuarded {
         repo.deletePlace(id) // unlinks the alarms of this place
         ServiceLocator.scheduler(getApplication()).rescheduleAll()
         onPlacesChanged()

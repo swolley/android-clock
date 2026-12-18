@@ -2,6 +2,7 @@ package it.sveglialuoghi.ui
 
 import android.content.Context
 import android.view.MotionEvent
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -10,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
@@ -61,6 +63,7 @@ fun MapPicker(
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val onPickState by rememberUpdatedState(onPick)
+    val primary = MaterialTheme.colorScheme.primary
     val description = stringResource(R.string.map_description)
     val map = remember {
         configureOsmdroid(context)
@@ -117,8 +120,8 @@ fun MapPicker(
                 view.overlays.add(
                     Polygon(view).apply {
                         points = Polygon.pointsAsCircle(center, radiusMeters.toDouble())
-                        fillPaint.color = 0x332196F3
-                        outlinePaint.color = 0xFF2196F3.toInt()
+                        fillPaint.color = primary.copy(alpha = 0.2f).toArgb()
+                        outlinePaint.color = primary.toArgb()
                         outlinePaint.strokeWidth = 3f
                     },
                 )

@@ -82,11 +82,13 @@ fun AppNavigation(viewModel: AlarmListViewModel = viewModel()) {
             val loaded by produceState<PlaceLoad>(PlaceLoad.Loading, id) {
                 value = if (id == 0L) PlaceLoad.Ready(null) else placesViewModel.load(id)?.let { PlaceLoad.Ready(it) } ?: PlaceLoad.Missing
             }
+            val busy by placesViewModel.busy.collectAsStateWithLifecycle()
             when (val l = loaded) {
                 PlaceLoad.Loading -> Unit
                 PlaceLoad.Missing -> LaunchedEffect(Unit) { nav.popBackStack() }
                 is PlaceLoad.Ready -> PlaceEditScreen(
                     initial = l.place,
+                    busy = busy,
                     onSave = { placesViewModel.save(it) { nav.popBackStack() } },
                     onDelete = { placesViewModel.delete(id) { nav.popBackStack() } },
                     onBack = { nav.popBackStack() },
