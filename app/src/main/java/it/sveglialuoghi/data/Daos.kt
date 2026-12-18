@@ -22,9 +22,6 @@ interface AlarmDao {
 
     @Query("DELETE FROM alarms WHERE id = :id")
     suspend fun delete(id: Long)
-
-    @Query("UPDATE alarms SET placeId = NULL WHERE placeId = :placeId")
-    suspend fun unlinkPlace(placeId: Long)
 }
 
 @Dao

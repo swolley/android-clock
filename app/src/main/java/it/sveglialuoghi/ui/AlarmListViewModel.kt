@@ -65,6 +65,17 @@ fun alarmToSave(original: Alarm?, edited: Alarm, now: ZonedDateTime, proposalsOn
     return base.copy(enabled = switchWasOn, armedRing = null)
 }
 
+/**
+ * The alarm once its place is deleted. A place alarm with proposals on showed its armed ring on
+ * the switch, not `enabled`: as a normal alarm it stays on only if that switch was on, as when it
+ * is moved to no place in the edit screen.
+ */
+fun unlinkedFromPlace(alarm: Alarm, now: ZonedDateTime, proposalsOn: Boolean): Alarm {
+    val unlinked = alarm.copy(placeId = null)
+    if (!usesArmedRing(alarm, proposalsOn) || usesArmedRing(unlinked, proposalsOn)) return unlinked
+    return unlinked.copy(enabled = isAlarmOn(alarm, now, proposalsOn), armedRing = null)
+}
+
 data class ListState(
     val alarms: List<Alarm>,
     val places: List<Place>,

@@ -97,6 +97,17 @@ class AlarmRepositoryTest {
     }
 
     @Test
+    fun deletingPlaceAppliesUnlinkToItsAlarmsOnly() = runTest {
+        val pid = repo.upsertPlace(Place(0, "Office", 45.0, 9.0, 300))
+        val other = repo.upsertPlace(Place(0, "Gym", 45.1, 9.1, 200))
+        val a = repo.upsert(alarm(Repeat.Daily, placeId = pid))
+        val b = repo.upsert(alarm(Repeat.Daily, placeId = other))
+        repo.deletePlace(pid) { it.copy(enabled = false, label = "Unlinked") }
+        assertEquals(alarm(Repeat.Daily, id = a).copy(enabled = false, label = "Unlinked"), repo.get(a))
+        assertEquals(alarm(Repeat.Daily, placeId = other, id = b), repo.get(b))
+    }
+
+    @Test
     fun proposalsMarkAndPrune() = runTest {
         val old = ProposalKey(1, Instant.ofEpochMilli(1000))
         val new = ProposalKey(2, Instant.ofEpochMilli(9000))

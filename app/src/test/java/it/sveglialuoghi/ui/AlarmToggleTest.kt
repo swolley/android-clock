@@ -135,4 +135,34 @@ class AlarmToggleTest {
         assertNull(saved.armedRing)
         assertFalse(saved.enabled)
     }
+
+    @Test
+    fun unlinkingUnarmedPlaceAlarmWithProposalsOnKeepsItOff() {
+        // Its switch showed the armed ring (none), not `enabled`: it must not start ringing on its days.
+        val unlinked = unlinkedFromPlace(alarm(placeId = 5), now, proposalsOn = true)
+        assertNull(unlinked.placeId)
+        assertFalse(unlinked.enabled)
+        assertFalse(isAlarmOn(unlinked, now, proposalsOn = false))
+    }
+
+    @Test
+    fun unlinkingArmedPlaceAlarmWithProposalsOnKeepsItOn() {
+        val armed = alarm(placeId = 5).copy(armedRing = now.plusHours(21).toInstant())
+        val unlinked = unlinkedFromPlace(armed, now, proposalsOn = true)
+        assertNull(unlinked.placeId)
+        assertTrue(unlinked.enabled)
+        assertNull(unlinked.armedRing)
+    }
+
+    @Test
+    fun unlinkingPlaceAlarmWithProposalsOffKeepsEnabled() {
+        assertTrue(unlinkedFromPlace(alarm(placeId = 5), now, proposalsOn = false).enabled)
+        assertFalse(unlinkedFromPlace(alarm(placeId = 5, enabled = false), now, proposalsOn = false).enabled)
+    }
+
+    @Test
+    fun unlinkingOnDemandPlaceAlarmKeepsItsArmedRing() {
+        val armed = alarm(Repeat.OnDemand, placeId = 5).copy(armedRing = now.plusHours(21).toInstant())
+        assertEquals(armed.copy(placeId = null), unlinkedFromPlace(armed, now, proposalsOn = true))
+    }
 }

@@ -31,8 +31,14 @@ class AlarmRepository(private val db: AppDatabase) {
     suspend fun allPlaces(): List<Place> = placeDao.getAll().map { it.toDomain() }
     suspend fun upsertPlace(p: Place): Long = placeDao.upsert(p.toEntity())
 
-    suspend fun deletePlace(id: Long) = db.withTransaction {
-        alarmDao.unlinkPlace(id)
+    /**
+     * Deletes the place and, in the same transaction, unlinks its alarms: each is stored as
+     * [unlink] returns it, with no place.
+     */
+    suspend fun deletePlace(id: Long, unlink: (Alarm) -> Alarm = { it }) = db.withTransaction {
+        for (alarm in alarmDao.getAll().map { it.toDomain() }.filter { it.placeId == id }) {
+            alarmDao.upsert(unlink(alarm).copy(id = alarm.id, placeId = null).toEntity())
+        }
         placeDao.delete(id)
     }
 
