@@ -66,6 +66,15 @@ class AlarmSchedulerTest {
     }
 
     @Test
+    fun one_failing_alarm_does_not_stop_the_others() = runTest {
+        // A corrupt row (hour 25) makes nextRing throw; the valid alarm must still be scheduled.
+        env.repo.upsert(env.alarm(25, 0, Repeat.Daily))
+        env.repo.upsert(env.alarm(8, 0, Repeat.Daily))
+        env.scheduler().rescheduleAll()
+        assertEquals(env.now.plusDays(1).withHour(8).toInstant().toEpochMilli(), env.alarmManager.nextAlarmClock.triggerTime)
+    }
+
+    @Test
     fun without_exact_alarm_permission_does_not_crash_and_still_sets_an_alarm() = runTest {
         ShadowAlarmManager.setCanScheduleExactAlarms(false)
         env.repo.upsert(env.alarm(7, 0, Repeat.Daily))

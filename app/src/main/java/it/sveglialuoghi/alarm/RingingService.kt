@@ -27,6 +27,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.text.format.DateFormat
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import it.sveglialuoghi.R
@@ -61,6 +62,7 @@ class RingingService : Service() {
     private var vibrator: Vibrator? = null
     private var focusRequest: AudioFocusRequest? = null
     private var rampStart = 0L
+    private var startToken = 0
     private val autoStop = Runnable { stopSelf() }
     private val ramp = object : Runnable {
         override fun run() {
@@ -82,6 +84,8 @@ class RingingService : Service() {
         }
         acquireWakeLock()
         ReceiverWakeLock.release()
+        getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.FALLBACK_NOTIFICATION_ID)
+        val token = ++startToken
         val defaultTitle = getString(R.string.alarm_default_name)
         mutableCurrent.value = Ringing(alarmId, defaultTitle)
         goForeground(alarmId, defaultTitle)
@@ -91,7 +95,7 @@ class RingingService : Service() {
 
         scope.launch {
             val loaded = loadAlarm(alarmId)
-            if (mutableCurrent.value?.alarmId != alarmId) return@launch // Replaced meanwhile.
+            if (token != startToken) return@launch // A newer start replaced this one.
             if (loaded is Loaded.Deleted) {
                 Log.w(TAG, "Alarm $alarmId no longer exists; not ringing")
                 stopSelf()
@@ -102,6 +106,7 @@ class RingingService : Service() {
             mutableCurrent.value = Ringing(alarmId, title)
             goForeground(alarmId, title)
             // If the alarm could not be read, ring anyway with the defaults.
+            stopSounds()
             startSound(alarm?.ringtoneUri, gradual = alarm?.gradualVolume ?: false)
             if (alarm?.vibrate != false) startVibration()
         }
@@ -138,8 +143,9 @@ class RingingService : Service() {
         Loaded.Unknown
     }
 
+    /** A fresh lock per start, so a ring that replaces another gets its full 10 minutes. */
     private fun acquireWakeLock() {
-        if (wakeLock?.isHeld == true) return
+        wakeLock?.takeIf { it.isHeld }?.release()
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sveglialuoghi:ringing")
             .apply { acquire(AUTO_STOP_MS + 60_000L) }
@@ -294,6 +300,11 @@ class RingingService : Service() {
 
         private val mutableCurrent = MutableStateFlow<Ringing?>(null)
         val current: StateFlow<Ringing?> = mutableCurrent.asStateFlow()
+
+        @VisibleForTesting
+        fun setCurrentForTest(ringing: Ringing?) {
+            mutableCurrent.value = ringing
+        }
 
         fun startIntent(context: Context, alarmId: Long) =
             Intent(context, RingingService::class.java).putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId)

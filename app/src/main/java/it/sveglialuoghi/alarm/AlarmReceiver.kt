@@ -1,11 +1,16 @@
 package it.sveglialuoghi.alarm
 
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
 import android.util.Log
+import androidx.annotation.VisibleForTesting
+import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import it.sveglialuoghi.R
 import it.sveglialuoghi.ServiceLocator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,46 +20,23 @@ import java.time.Instant
 
 /**
  * Fired by AlarmManager at a ring ([ACTION_RING]); also receives the Stop and Snooze buttons
- * of the ringing notification.
+ * of the ringing notification and screen.
  */
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val alarmId = intent.getLongExtra(EXTRA_ALARM_ID, -1)
-        if (alarmId < 0) return
-        val pending = goAsync()
-        when (intent.action) {
-            ACTION_RING -> {
-                val ringAt = intent.getLongExtra(EXTRA_RING_AT, System.currentTimeMillis())
-                val snoozed = intent.getBooleanExtra(EXTRA_SNOOZED, false)
-                // Ring first: nothing below may delay or prevent the sound.
-                ReceiverWakeLock.acquire(context)
-                try {
-                    ContextCompat.startForegroundService(context, RingingService.startIntent(context, alarmId))
-                } catch (e: Exception) {
-                    Log.e(TAG, "Could not start ringing for alarm $alarmId", e)
-                    ReceiverWakeLock.release()
-                }
-                runAsync(pending) {
-                    // A snoozed ring changes nothing: the regular ring already updated the alarm.
-                    if (!snoozed) AlarmActions.onRang(context, alarmId, Instant.ofEpochMilli(ringAt))
-                }
-            }
-            ACTION_STOP -> runAsync(pending) { AlarmActions.stop(context, alarmId) }
-            ACTION_SNOOZE -> runAsync(pending) {
-                val minutes = ServiceLocator.repository(context).get(alarmId)?.snoozeMinutes
-                    ?: ServiceLocator.settings(context).current().defaultSnoozeMinutes
-                AlarmActions.snooze(context, alarmId, minutes)
-            }
-            else -> pending.finish()
+        if (alarmId < 0 || intent.action !in ACTIONS) return
+        if (intent.action == ACTION_RING) {
+            // Ring first: nothing below may delay or prevent the sound.
+            ReceiverWakeLock.acquire(context)
+            startRinging(context, alarmId, Instant.ofEpochMilli(intent.getLongExtra(EXTRA_RING_AT, 0L)))
         }
-    }
-
-    private fun runAsync(pending: PendingResult, block: suspend () -> Unit) {
+        val pending = goAsync()
         scope.launch {
             try {
-                block()
+                handleAsync(context, intent)
             } catch (e: Exception) {
-                Log.e(TAG, "Alarm action failed", e)
+                Log.e(TAG, "Alarm action ${intent.action} failed", e)
             } finally {
                 pending.finish()
             }
@@ -68,8 +50,79 @@ class AlarmReceiver : BroadcastReceiver() {
         const val EXTRA_ALARM_ID = "alarm_id"
         const val EXTRA_RING_AT = "ring_at"
         const val EXTRA_SNOOZED = "snoozed"
+        /** Shown only when the ringing service could not be started from the background. */
+        const val FALLBACK_NOTIFICATION_ID = 2
         private const val TAG = "AlarmReceiver"
+        private val ACTIONS = setOf(ACTION_RING, ACTION_STOP, ACTION_SNOOZE)
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+        @VisibleForTesting
+        val DEFAULT_STARTER: (Context, Intent) -> Unit = { c, i -> ContextCompat.startForegroundService(c, i) }
+
+        @VisibleForTesting
+        @Volatile
+        var serviceStarter: (Context, Intent) -> Unit = DEFAULT_STARTER
+
+        /**
+         * Starts [RingingService]. A foreground-service start from the background is allowed only
+         * for exact alarms; if it is refused (for example after the inexact fallback in
+         * [AlarmScheduler]), post a full-screen notification whose activity starts the ringing.
+         */
+        @VisibleForTesting
+        fun startRinging(context: Context, alarmId: Long, ringAt: Instant) {
+            try {
+                serviceStarter(context, RingingService.startIntent(context, alarmId))
+            } catch (e: Exception) {
+                Log.e(TAG, "Could not start ringing service for alarm $alarmId; posting full-screen fallback", e)
+                ReceiverWakeLock.release()
+                postFallback(context, alarmId, ringAt)
+            }
+        }
+
+        private fun postFallback(context: Context, alarmId: Long, ringAt: Instant) {
+            try {
+                RingingService.ensureChannel(context)
+                val activity = PendingIntent.getActivity(
+                    context, alarmId.toInt(), RingingActivity.fallbackIntent(context, alarmId, ringAt),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                val notification = NotificationCompat.Builder(context, RingingService.CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_stat_alarm)
+                    .setContentTitle(context.getString(R.string.alarm_default_name))
+                    .setCategory(NotificationCompat.CATEGORY_ALARM)
+                    .setPriority(NotificationCompat.PRIORITY_MAX)
+                    .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                    .setAutoCancel(true)
+                    .setContentIntent(activity)
+                    .setFullScreenIntent(activity, true)
+                    .build()
+                context.getSystemService(NotificationManager::class.java).notify(FALLBACK_NOTIFICATION_ID, notification)
+            } catch (e: Exception) {
+                Log.e(TAG, "Fallback notification failed for alarm $alarmId", e)
+            }
+        }
+
+        /** The work after the broadcast returns: state update for rings, and the buttons. */
+        @VisibleForTesting
+        suspend fun handleAsync(context: Context, intent: Intent) {
+            val alarmId = intent.getLongExtra(EXTRA_ALARM_ID, -1)
+            if (alarmId < 0) return
+            when (intent.action) {
+                ACTION_RING -> {
+                    // A snoozed ring changes nothing: the regular ring already updated the alarm.
+                    if (!intent.getBooleanExtra(EXTRA_SNOOZED, false)) {
+                        val ringAt = intent.getLongExtra(EXTRA_RING_AT, System.currentTimeMillis())
+                        AlarmActions.onRang(context, alarmId, Instant.ofEpochMilli(ringAt))
+                    }
+                }
+                ACTION_STOP -> AlarmActions.stop(context, alarmId)
+                ACTION_SNOOZE -> {
+                    val minutes = ServiceLocator.repository(context).get(alarmId)?.snoozeMinutes
+                        ?: ServiceLocator.settings(context).current().defaultSnoozeMinutes
+                    AlarmActions.snooze(context, alarmId, minutes)
+                }
+            }
+        }
 
         fun ringIntent(context: Context, alarmId: Long, at: Instant?, snoozed: Boolean = false) =
             Intent(context, AlarmReceiver::class.java).setAction(ACTION_RING)

@@ -33,8 +33,13 @@ class AlarmScheduler(
         val proposalsOn = settings.current().proposalsOn
         val now = ZonedDateTime.now(clock)
         for (alarm in repo.allAlarms()) {
-            val ring = nextRing(alarm, now, proposalsOn)
-            if (ring == null) cancelRequest(requestCode(alarm.id, snoozed = false)) else set(alarm.id, snoozed = false, ring.toInstant())
+            // One bad alarm must not stop the others from being scheduled.
+            try {
+                val ring = nextRing(alarm, now, proposalsOn)
+                if (ring == null) cancelRequest(requestCode(alarm.id, snoozed = false)) else set(alarm.id, snoozed = false, ring.toInstant())
+            } catch (e: Exception) {
+                Log.e(TAG, "Could not schedule alarm ${alarm.id}", e)
+            }
         }
     }
 
@@ -66,6 +71,8 @@ class AlarmScheduler(
         }
         // TODO(Task 10): show the warning banner when exact alarms are not allowed.
         // Until then ring late rather than never: an inexact alarm that still fires in Doze.
+        // Inexact alarms do not allow a background foreground-service start, so AlarmReceiver
+        // falls back to a full-screen notification that starts the ringing from RingingActivity.
         Log.w(TAG, "Exact alarms not allowed; alarm $alarmId scheduled inexactly")
         alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, operation)
     }

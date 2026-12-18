@@ -17,21 +17,24 @@ object AlarmActions {
         val repo = ServiceLocator.repository(context)
         val scheduler = ServiceLocator.scheduler(context)
         val proposalsOn = ServiceLocator.settings(context).current().proposalsOn
-        repo.get(alarmId)?.let { alarm ->
-            val now = scheduler.clock.instant()
+        val now = scheduler.clock.instant()
+        // A deleted alarm (null) has nothing to update; the others are still rescheduled.
+        repo.update(alarmId) { alarm ->
             val actsAsNormal = alarm.placeId == null || !proposalsOn
-            val updated = alarm.copy(
+            alarm.copy(
                 armedRing = alarm.armedRing.takeUnless { it == ring },
                 skippedRing = alarm.skippedRing?.takeIf { it.isAfter(now) },
                 enabled = alarm.enabled && !(alarm.repeat == Repeat.Once && actsAsNormal),
             )
-            if (updated != alarm) repo.upsert(updated)
         }
         scheduler.rescheduleAll()
     }
 
     /** Rings [alarmId] again in [minutes] and stops the current ringing. */
     suspend fun snooze(context: Context, alarmId: Long, minutes: Int) {
+        val current = RingingService.current.value
+        // A stale Snooze for another alarm must neither schedule nor silence anything.
+        if (current != null && current.alarmId != alarmId) return
         val scheduler = ServiceLocator.scheduler(context)
         scheduler.scheduleSnooze(alarmId, scheduler.clock.instant().plus(Duration.ofMinutes(minutes.toLong())))
         stop(context, alarmId)

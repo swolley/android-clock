@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import it.sveglialuoghi.ServiceLocator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,22 +18,23 @@ import kotlinx.coroutines.launch
  */
 class RescheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action !in ACTIONS) return
+        val action = intent.action ?: return
+        if (action !in ACTIONS) return
         val pending = goAsync()
         scope.launch {
             try {
-                ServiceLocator.scheduler(context).rescheduleAll()
+                handle(context, action)
             } catch (e: Exception) {
-                Log.e(TAG, "Reschedule after ${intent.action} failed", e)
+                Log.e(TAG, "Reschedule after $action failed", e)
             } finally {
                 pending.finish()
             }
         }
     }
 
-    private companion object {
-        const val TAG = "RescheduleReceiver"
-        val ACTIONS = setOf(
+    companion object {
+        private const val TAG = "RescheduleReceiver"
+        private val ACTIONS = setOf(
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_LOCKED_BOOT_COMPLETED,
             Intent.ACTION_TIME_CHANGED,
@@ -40,6 +42,11 @@ class RescheduleReceiver : BroadcastReceiver() {
             Intent.ACTION_MY_PACKAGE_REPLACED,
             AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED,
         )
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+        @VisibleForTesting
+        suspend fun handle(context: Context, action: String) {
+            if (action in ACTIONS) ServiceLocator.scheduler(context).rescheduleAll()
+        }
     }
 }

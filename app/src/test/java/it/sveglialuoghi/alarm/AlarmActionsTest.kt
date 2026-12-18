@@ -100,6 +100,25 @@ class AlarmActionsTest {
     }
 
     @Test
+    fun snooze_is_ignored_while_another_alarm_rings() = runTest {
+        val id = env.repo.upsert(env.alarm(9, 0, Repeat.Daily).copy(enabled = false))
+        RingingService.setCurrentForTest(Ringing(alarmId = id + 1, title = "Other"))
+        try {
+            AlarmActions.snooze(env.context, id, 5)
+            assertTrue(env.shadowAlarmManager.scheduledAlarms.isEmpty())
+        } finally {
+            RingingService.setCurrentForTest(null)
+        }
+    }
+
+    @Test
+    fun onRang_on_deleted_alarm_still_reschedules_the_others() = runTest {
+        val other = env.repo.upsert(env.alarm(7, 0, Repeat.Daily))
+        AlarmActions.onRang(env.context, other + 100, env.now.withHour(9).toInstant())
+        assertEquals(env.now.plusDays(1).withHour(7).toInstant().toEpochMilli(), env.alarmManager.nextAlarmClock.triggerTime)
+    }
+
+    @Test
     fun cancel_removes_alarm_and_snooze() = runTest {
         val id = env.repo.upsert(env.alarm(7, 0, Repeat.Daily))
         env.scheduler().rescheduleAll()

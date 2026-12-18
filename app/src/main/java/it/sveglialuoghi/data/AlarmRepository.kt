@@ -21,6 +21,12 @@ class AlarmRepository(private val db: AppDatabase) {
     suspend fun upsert(alarm: Alarm): Long = alarmDao.upsert(alarm.toEntity())
     suspend fun delete(id: Long) = alarmDao.delete(id)
 
+    /** Atomic read-modify-write. Returns the stored result, or null if [id] does not exist. */
+    suspend fun update(id: Long, transform: (Alarm) -> Alarm): Alarm? = db.withTransaction {
+        val current = alarmDao.get(id)?.toDomain() ?: return@withTransaction null
+        transform(current).copy(id = id).also { if (it != current) alarmDao.upsert(it.toEntity()) }
+    }
+
     fun places(): Flow<List<Place>> = placeDao.observeAll().map { l -> l.map { it.toDomain() } }
     suspend fun allPlaces(): List<Place> = placeDao.getAll().map { it.toDomain() }
     suspend fun upsertPlace(p: Place): Long = placeDao.upsert(p.toEntity())

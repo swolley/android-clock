@@ -75,6 +75,15 @@ class AlarmRepositoryTest {
     }
 
     @Test
+    fun updateTransformsInTransactionAndReturnsNullForMissing() = runTest {
+        assertNull(repo.update(42) { it.copy(label = "x") })
+        val id = repo.upsert(alarm(Repeat.Daily))
+        val updated = repo.update(id) { it.copy(label = "Changed", enabled = false) }
+        assertEquals(alarm(Repeat.Daily, id = id).copy(label = "Changed", enabled = false), updated)
+        assertEquals(updated, repo.get(id))
+    }
+
+    @Test
     fun deletingPlaceUnlinksItsAlarms() = runTest {
         val pid = repo.upsertPlace(Place(0, "Office", 45.0, 9.0, 300))
         val other = repo.upsertPlace(Place(0, "Gym", 45.1, 9.1, 200))
