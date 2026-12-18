@@ -12,6 +12,7 @@ data class Proposal(
     val conflicts: List<Conflict>,
 )
 
+/** `enabled` is intentionally ignored for place alarms: their days define when to propose. */
 fun computeProposals(
     now: ZonedDateTime,
     point: GeoPoint,
@@ -28,7 +29,7 @@ fun computeProposals(
         val place = alarm.placeId?.let { here[it] } ?: continue
         for (ring in scheduledRings(alarm, now, until)) {
             val instant = ring.toInstant()
-            if (instant == alarm.armedRing) continue
+            if (instant == alarm.armedRing || instant == alarm.skippedRing) continue
             if (ProposalKey(alarm.id, instant) in alreadyProposed) continue
             result += Proposal(alarm, place, ring, findConflicts(ring, alarm.id, alarms, now, systemNextAlarm))
         }

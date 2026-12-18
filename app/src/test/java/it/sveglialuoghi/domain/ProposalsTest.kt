@@ -21,14 +21,16 @@ class ProposalsTest {
 
     private fun alarm(
         id: Long = 1,
+        enabled: Boolean = true,
+        skippedRing: Instant? = null,
         hour: Int = 8,
         minute: Int = 0,
         repeat: Repeat = Repeat.Daily,
         placeId: Long? = 1,
         armedRing: Instant? = null,
     ) = Alarm(
-        id = id, hour = hour, minute = minute, label = "", repeat = repeat, enabled = true,
-        placeId = placeId, armedRing = armedRing, skippedRing = null,
+        id = id, hour = hour, minute = minute, label = "", repeat = repeat, enabled = enabled,
+        placeId = placeId, armedRing = armedRing, skippedRing = skippedRing,
         ringtoneUri = null, vibrate = true, gradualVolume = false, snoozeMinutes = 10,
     )
 
@@ -135,6 +137,7 @@ class ProposalsTest {
     fun conflict_with_system_clock() {
         val sys = SystemAlarm(at("2026-12-19T07:00"), "com.example.clock")
         val r = propose(at("2026-12-18T20:00"), listOf(alarm(hour = 7, minute = 30)), system = sys)
+        assertEquals(1, r.size)
         assertEquals(listOf<Conflict>(Conflict.SystemClock(sys.ring, "com.example.clock")), r[0].conflicts)
     }
 
@@ -145,5 +148,25 @@ class ProposalsTest {
         assertTrue(isQuietHours(LocalTime.of(6, 59)))
         assertFalse(isQuietHours(LocalTime.of(7, 0)))
         assertTrue(isQuietHours(LocalTime.of(0, 0)))
+    }
+
+    @Test
+    fun skipped_ring_not_proposed() {
+        val a = alarm(skippedRing = at("2026-12-19T08:00").toInstant())
+        assertTrue(propose(at("2026-12-18T20:00"), listOf(a)).isEmpty())
+    }
+
+    @Test
+    fun disabled_place_alarm_still_proposed() {
+        val r = propose(at("2026-12-18T20:00"), listOf(alarm(enabled = false)))
+        assertEquals(listOf(at("2026-12-19T08:00")), r.map { it.ring })
+    }
+
+    @Test
+    fun lead_boundary_inclusive() {
+        // ring exactly now+12h
+        assertEquals(1, propose(at("2026-12-18T20:00"), listOf(alarm(hour = 8))).size)
+        // now+12h01m is outside: ring 08:01 from now 20:00 is 12h01m
+        assertTrue(propose(at("2026-12-18T20:00"), listOf(alarm(hour = 8, minute = 1))).isEmpty())
     }
 }
