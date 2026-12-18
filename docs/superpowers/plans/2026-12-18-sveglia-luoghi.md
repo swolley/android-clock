@@ -15,7 +15,9 @@
 - Package and applicationId: `it.sveglialuoghi`. Launcher label: `Sveglia`.
 - minSdk 26, compileSdk 36, targetSdk 36. JDK 21 (installed).
 - Gradle wrapper 8.14.3. Android Gradle Plugin 8.13.2. Versions verified on 2026-12-18 to exist: AGP 8.13.2, Compose BOM 2026.12.00, Room 2.8.5, KSP 2.3.16, WorkManager 2.12.0, navigation-compose 2.10.2, core-ktx 1.20.0, activity-compose 1.13.0, play-services-location 21.4.0, osmdroid-android 6.1.20, Robolectric 4.18.1, kotlinx-coroutines-test 1.11.0, androidx.test core 1.7.0. Pick a Kotlin version that Task 1 proves builds with these; record every version in `gradle/libs.versions.toml`. Do not invent versions: check Maven metadata before changing one.
-- All user-visible text in Italian. Strings in `res/values/strings.xml`.
+- Languages: the app follows the phone language. English is the base in `res/values/strings.xml`. Italian is in `res/values-it/strings.xml`. Every user-visible text is a string resource, never a literal in Kotlin. The copy in this plan is the Italian text. Write a natural English equivalent for the base file.
+- Day names, dates and 12/24-hour format come from the phone locale (`DateFormat.is24HourFormat`, `DateTimeFormatter.ofLocalizedTime`, `DayOfWeek.getDisplayName`).
+- Pure functions that produce user text return `@StringRes Int` (plus format args), not strings, so tests stay locale-independent.
 - All data stays on the device. No network calls except osmdroid map tiles.
 - Ringing must work with: screen locked, Doze, silent mode, Do Not Disturb, proposals switched off, location permission denied. Audio uses `AudioAttributes.USAGE_ALARM`.
 - Every alarm that will ring is registered with `AlarmManager.setAlarmClock` so Android shows the status-bar alarm icon and the next alarm on the lock screen and quick settings.
@@ -60,7 +62,7 @@
 - Produces:
   - `sealed interface Repeat { object Once; object Daily; object Weekdays; data class Days(val days: Set<DayOfWeek>); object OnDemand }`
   - `data class Alarm(val id: Long, val hour: Int, val minute: Int, val label: String, val repeat: Repeat, val enabled: Boolean, val placeId: Long?, val armedRing: Instant?, val skippedRing: Instant?, val ringtoneUri: String?, val vibrate: Boolean, val gradualVolume: Boolean, val snoozeMinutes: Int)`
-  - `fun Alarm.displayName(): String` returns `label` if not blank, else `"Sveglia"`.
+  - `fun Alarm.displayName(default: String): String` returns `label` if not blank, else `default` (the caller passes `R.string.alarm_default_name`).
   - `fun scheduledRings(alarm: Alarm, from: ZonedDateTime, until: ZonedDateTime): List<ZonedDateTime>`: the times the alarm's days produce in `(from, until]`, ignoring `enabled`, `armedRing`, `skippedRing`. `Once` yields the first `hour:minute` after `from`. `OnDemand` yields `hour:minute` on every day.
   - `fun nextRing(alarm: Alarm, now: ZonedDateTime, proposalsOn: Boolean): ZonedDateTime?`: the next time the alarm will actually ring.
 
@@ -217,7 +219,7 @@ Edit screen: time picker (Material 3 `TimePicker`), label, repeat chips (Una vol
 
 **Interfaces:**
 - Consumes: repository, `Place`. After any place change, call `GeofenceRegistrar.sync()` from Task 8. Until Task 8 exists, leave a call site marked for it.
-- Produces: `fun validatePlace(name: String, lat: Double?, lon: Double?, radius: Int): String?`. It returns an Italian error or null: "Inserisci un nome", "Scegli un punto sulla mappa", "Il raggio deve essere tra 100 e 2000 m".
+- Produces: `fun validatePlace(name: String, lat: Double?, lon: Double?, radius: Int): Int?`. It returns the string resource of the error, or null. Italian copy: "Inserisci un nome", "Scegli un punto sulla mappa", "Il raggio deve essere tra 100 e 2000 m".
 
 Places list shows name, radius and linked alarm count. Edit screen: name field, osmdroid map (set `Configuration.getInstance().userAgentValue = BuildConfig.APPLICATION_ID`) where a tap places the pin, a "Usa posizione attuale" button, a radius slider from 100 to 2000 m with default 300 drawn as a circle, and "Elimina" with confirmation.
 
@@ -296,7 +298,7 @@ Notification copy:
 - Test: `app/src/test/java/it/sveglialuoghi/ui/ReliabilityTest.kt`
 
 **Interfaces:**
-- Produces: `data class ReliabilityState(val notificationsAllowed: Boolean, val exactAlarmsAllowed: Boolean, val fullScreenAllowed: Boolean, val batteryUnrestricted: Boolean)` and `fun problems(s: ReliabilityState): List<String>`, which returns Italian messages in this priority order:
+- Produces: `data class ReliabilityState(val notificationsAllowed: Boolean, val exactAlarmsAllowed: Boolean, val fullScreenAllowed: Boolean, val batteryUnrestricted: Boolean)` and `fun problems(s: ReliabilityState): List<Int>`, which returns string resources in this priority order. Italian copy:
   - "Le notifiche sono disattivate: le sveglie potrebbero non apparire."
   - "Permesso sveglie esatte mancante."
   - "La sveglia non può aprirsi a schermo intero."
@@ -325,7 +327,7 @@ Settings: lead hours (6 to 24), check interval (1, 2, 3, 4 hours, which reschedu
 - Modify: `app/build.gradle.kts` (release signing reads `keystore.properties`, which is git-ignored)
 
 - [ ] **Step 1:** `scripts/build-release.sh` creates `release.jks` with `keytool` if missing, writes `keystore.properties`, and runs `./gradlew assembleRelease`. Expected: `app/build/outputs/apk/release/app-release.apk`.
-- [ ] **Step 2:** Write `docs/PROVA-SUL-TELEFONO.md` in Italian. It covers installing the APK, granting permissions, and these checks, each with the expected result:
+- [ ] **Step 2:** Write `docs/PROVA-SUL-TELEFONO.md` in Italian. Add a check that switching the phone language to English switches the app. It covers installing the APK, granting permissions, and these checks, each with the expected result:
   - test alarm in 1 minute with the screen locked;
   - alarm in silent mode and Do Not Disturb;
   - alarm after a reboot;

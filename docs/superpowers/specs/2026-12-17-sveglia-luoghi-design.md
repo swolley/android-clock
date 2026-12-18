@@ -135,7 +135,10 @@ Orari notturni: le proposte arrivano a qualunque ora, ma tra le 23:00 e le 07:00
 
 ## Lingua
 
-Interfaccia in italiano.
+- L'app segue la lingua del telefono.
+- Inglese come lingua di base, usata quando la lingua del telefono non è supportata. Italiano come prima traduzione.
+- Giorni, date e formato 12 o 24 ore seguono le impostazioni del telefono.
+- Nessun testo scritto direttamente nel codice: aggiungere una lingua significa solo tradurre un file.
 
 ## Lasciato al costruttore
 
