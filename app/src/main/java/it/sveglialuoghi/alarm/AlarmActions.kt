@@ -4,11 +4,13 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import it.sveglialuoghi.ServiceLocator
-import it.sveglialuoghi.domain.Repeat
+import it.sveglialuoghi.domain.afterRing
 import java.time.Duration
 import java.time.Instant
 
 object AlarmActions {
+    private val PENDING_MAX_AGE: Duration = Duration.ofDays(1)
+
     /**
      * Updates the alarm after its regular [ring] fired (not a snoozed ring), then reschedules
      * everything. A `Once` alarm acting as a normal alarm switches itself off; a place alarm
@@ -21,12 +23,7 @@ object AlarmActions {
         val now = scheduler.clock.instant()
         // A deleted alarm (null) has nothing to update; the others are still rescheduled.
         repo.update(alarmId) { alarm ->
-            val actsAsNormal = alarm.placeId == null || !proposalsOn
-            alarm.copy(
-                armedRing = alarm.armedRing.takeUnless { it == ring },
-                skippedRing = alarm.skippedRing?.takeIf { it.isAfter(now) },
-                enabled = alarm.enabled && !(alarm.repeat == Repeat.Once && actsAsNormal),
-            )
+            alarm.afterRing(ring, proposalsOn).copy(skippedRing = alarm.skippedRing?.takeIf { it.isAfter(now) })
         }
         scheduler.rescheduleAll()
     }
@@ -65,11 +62,18 @@ object AlarmActions {
     /**
      * Applies to Room the regular rings that rang before the first unlock, through [onRang].
      * Needs the user unlocked. [onRang] is idempotent, so a replay that runs twice is harmless.
+     * Pending rings older than [PENDING_MAX_AGE] are dropped without replay.
      */
     suspend fun replayPending(context: Context) {
         val cache = RingCache(context)
         val done = mutableListOf<PendingRing>()
+        val staleBefore = ServiceLocator.clock().instant().minus(PENDING_MAX_AGE).toEpochMilli()
         for (pending in cache.pending()) {
+            if (pending.ringMillis < staleBefore) {
+                // Too old to still mean anything (a replay that kept failing): dropped.
+                done += pending
+                continue
+            }
             try {
                 onRang(context, pending.alarmId, Instant.ofEpochMilli(pending.ringMillis))
                 done += pending

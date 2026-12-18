@@ -118,6 +118,8 @@ class AlarmReceiver : BroadcastReceiver() {
                         } else {
                             // Room is unreadable before the first unlock: applied on BOOT_COMPLETED.
                             RingCache(context).addPending(PendingRing(alarmId, ringAt))
+                            val after = maxOf(ringAt, ServiceLocator.clock().millis())
+                            AlarmScheduler.scheduleNextCached(context, alarmId, after)
                         }
                     }
                 }

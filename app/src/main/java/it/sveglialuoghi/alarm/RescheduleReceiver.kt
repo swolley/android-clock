@@ -45,6 +45,14 @@ class RescheduleReceiver : BroadcastReceiver() {
         )
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+        @VisibleForTesting
+        val DEFAULT_RESCHEDULER: suspend (Context) -> Unit = { ServiceLocator.scheduler(it).rescheduleAll() }
+
+        /** Seam for tests: the full reschedule from Room. */
+        @VisibleForTesting
+        @Volatile
+        var rescheduler: suspend (Context) -> Unit = DEFAULT_RESCHEDULER
+
         /** Actions after which AlarmManager has lost every alarm, snoozes included. */
         private val ERASING_ACTIONS = setOf(
             Intent.ACTION_BOOT_COMPLETED,
@@ -67,9 +75,16 @@ class RescheduleReceiver : BroadcastReceiver() {
                 AlarmScheduler.scheduleFromCache(context, nowMillis)
                 return
             }
-            AlarmActions.replayPending(context)
-            ServiceLocator.scheduler(context).rescheduleAll()
+            // Snoozes do not depend on Room: registered even if the full reschedule fails.
             if (action in ERASING_ACTIONS) AlarmScheduler.rescheduleCachedSnoozes(context, nowMillis)
+            try {
+                AlarmActions.replayPending(context)
+                rescheduler(context)
+            } catch (e: Exception) {
+                // Better the cached rings than none.
+                Log.e(TAG, "Reschedule from Room failed after $action; using the ring cache", e)
+                AlarmScheduler.scheduleCachedRings(context, nowMillis)
+            }
         }
     }
 }

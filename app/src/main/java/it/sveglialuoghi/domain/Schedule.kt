@@ -1,6 +1,7 @@
 package it.sveglialuoghi.domain
 
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalTime
 import java.time.ZonedDateTime
 
@@ -44,4 +45,16 @@ fun nextRing(alarm: Alarm, now: ZonedDateTime, proposalsOn: Boolean): ZonedDateT
             ?.let { candidates += it }
     }
     return candidates.minOrNull()
+}
+
+/**
+ * The alarm as it is once its regular [ring] has rung: the armed ring is consumed, and a `Once`
+ * alarm acting as a normal alarm switches itself off.
+ */
+fun Alarm.afterRing(ring: Instant, proposalsOn: Boolean): Alarm {
+    val actsAsNormal = placeId == null || !proposalsOn
+    return copy(
+        armedRing = armedRing.takeUnless { it == ring },
+        enabled = enabled && !(repeat == Repeat.Once && actsAsNormal),
+    )
 }

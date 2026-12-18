@@ -10,6 +10,7 @@ import it.sveglialuoghi.MainActivity
 import it.sveglialuoghi.data.AlarmRepository
 import it.sveglialuoghi.data.SettingsStore
 import it.sveglialuoghi.domain.Alarm
+import it.sveglialuoghi.domain.afterRing
 import it.sveglialuoghi.domain.nextRing
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -47,7 +48,7 @@ class AlarmScheduler(
                     cancelRequest(context, requestCode(alarm.id, snoozed = false))
                 } else {
                     set(context, alarm.id, snoozed = false, ring)
-                    cached += alarm.toCachedRing(ring)
+                    upcomingRings(alarm, ring, now, proposalsOn).mapTo(cached) { alarm.toCachedRing(it) }
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Could not schedule alarm ${alarm.id}", e)
@@ -65,11 +66,32 @@ class AlarmScheduler(
         scheduleSnooze(context, alarmId, at, template ?: defaultRing(alarmId, at, minutes))
     }
 
-    /** Cancels the regular and snoozed rings of [alarmId], cached copies included. For deleting or switching off an alarm. */
-    fun cancel(alarmId: Long) {
+    /**
+     * Cancels the regular and snoozed rings of [alarmId], cached copies included. For deleting or
+     * switching off an alarm. Holds the reschedule lock, so a running [rescheduleAll] cannot put
+     * the alarm back into the cache.
+     */
+    suspend fun cancel(alarmId: Long) = lock.withLock {
         cancelRequest(context, requestCode(alarmId, snoozed = false))
         cancelRequest(context, requestCode(alarmId, snoozed = true))
         cache.remove(alarmId)
+    }
+
+    /**
+     * [first] and the rings after it up to [CACHE_DAYS] from [now], each computed by [nextRing]
+     * on the alarm as it will be once the previous ring has rung.
+     */
+    private fun upcomingRings(alarm: Alarm, first: Instant, now: ZonedDateTime, proposalsOn: Boolean): List<Instant> {
+        val until = now.plusDays(CACHE_DAYS).toInstant()
+        val rings = mutableListOf(first)
+        var state = alarm.afterRing(first, proposalsOn)
+        while (rings.size < MAX_CACHED_PER_ALARM) {
+            val next = nextRing(state, rings.last().atZone(now.zone), proposalsOn)?.toInstant() ?: break
+            if (next.isAfter(until)) break
+            rings += next
+            state = state.afterRing(next, proposalsOn)
+        }
+        return rings
     }
 
     companion object {
@@ -77,14 +99,37 @@ class AlarmScheduler(
         private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         private val lock = Mutex()
 
+        /** How far ahead the regular rings are cached, for a phone that stays locked after a reboot. */
+        private const val CACHE_DAYS = 8L
+        private const val MAX_CACHED_PER_ALARM = 64
+
         /**
-         * Before the first unlock: registers every cached regular ring and snooze still in the
-         * future, with the same request codes. Reads only [RingCache].
+         * Before the first unlock: registers the earliest future cached ring of every alarm and
+         * every future cached snooze, with the same request codes. Reads only [RingCache].
          */
         fun scheduleFromCache(context: Context, nowMillis: Long) {
-            val cache = RingCache(context)
-            for (ring in cache.read()) setCached(context, ring, snoozed = false, nowMillis)
+            scheduleCachedRings(context, nowMillis)
             rescheduleCachedSnoozes(context, nowMillis)
+        }
+
+        /** Registers the earliest cached regular ring after [nowMillis] of every alarm. */
+        fun scheduleCachedRings(context: Context, nowMillis: Long) {
+            RingCache(context).read()
+                .filter { it.ringMillis > nowMillis }
+                .groupBy { it.alarmId }
+                .values
+                .forEach { rings -> setCached(context, rings.minBy { it.ringMillis }, snoozed = false, nowMillis) }
+        }
+
+        /**
+         * Before the first unlock, after a regular ring of [alarmId] rang: registers its next
+         * cached ring after [afterMillis], so a repeating alarm keeps ringing while still locked.
+         */
+        fun scheduleNextCached(context: Context, alarmId: Long, afterMillis: Long) {
+            val next = RingCache(context).read()
+                .filter { it.alarmId == alarmId && it.ringMillis > afterMillis }
+                .minByOrNull { it.ringMillis } ?: return
+            setCached(context, next, snoozed = false, afterMillis)
         }
 
         /** Registers again the cached snoozes still in the future, which a reboot or app update erased. */

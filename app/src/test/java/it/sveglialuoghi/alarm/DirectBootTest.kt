@@ -48,16 +48,89 @@ class DirectBootTest {
         env.repo.upsert(env.alarm(8, 0, Repeat.Daily).copy(enabled = false))
         env.scheduler().rescheduleAll()
 
-        val expected = CachedRing(
-            alarmId = id, ringMillis = env.now.plusDays(1).withHour(7).withMinute(30).toInstant().toEpochMilli(),
-            label = "Palestra", ringtoneUri = "content://x", vibrate = true, gradualVolume = false, snoozeMinutes = 5,
-        )
-        assertEquals(listOf(expected), cache.read())
+        // The next 8 days of rings, so the alarm keeps ringing while the phone stays locked.
+        val expected = (1L..8L).map { day ->
+            CachedRing(
+                alarmId = id, ringMillis = env.now.plusDays(day).withHour(7).withMinute(30).toInstant().toEpochMilli(),
+                label = "Palestra", ringtoneUri = "content://x", vibrate = true, gradualVolume = false, snoozeMinutes = 5,
+            )
+        }
+        assertEquals(expected, cache.read())
 
         // Switching it off removes it from the cache at the next reschedule.
         env.repo.upsert(env.repo.get(id)!!.copy(enabled = false))
         env.scheduler().rescheduleAll()
         assertTrue(cache.read().isEmpty())
+    }
+
+    @Test
+    fun cached_rings_follow_once_skipped_and_armed_rules() = runTest {
+        val once = env.repo.upsert(env.alarm(9, 0, Repeat.Once))
+        val skipped = env.now.plusDays(2).withHour(6).toInstant()
+        val daily = env.repo.upsert(env.alarm(6, 0, Repeat.Daily).copy(skippedRing = skipped))
+        env.settings.update { it.copy(proposalsOn = true) }
+        val armed = env.now.plusDays(3).withHour(8).toInstant()
+        val place = env.repo.upsert(env.alarm(8, 0, Repeat.Daily).copy(placeId = 1, armedRing = armed))
+        env.scheduler().rescheduleAll()
+
+        val byAlarm = cache.read().groupBy({ it.alarmId }, { it.ringMillis })
+        assertEquals(listOf(env.now.plusDays(1).withHour(9).toInstant().toEpochMilli()), byAlarm[once])
+        val dailyExpected = (1L..8L).map { env.now.plusDays(it).withHour(6).toInstant() }.filter { it != skipped }
+        assertEquals(dailyExpected.map { it.toEpochMilli() }, byAlarm[daily])
+        assertEquals(listOf(armed.toEpochMilli()), byAlarm[place])
+    }
+
+    @Test
+    fun locked_repeating_alarm_rings_next_day() = runTest {
+        val id = env.repo.upsert(env.alarm(7, 0, Repeat.Daily))
+        env.scheduler().rescheduleAll()
+        simulateReboot()
+        userManager.setUserUnlocked(false)
+
+        RescheduleReceiver.handle(env.context, Intent.ACTION_LOCKED_BOOT_COMPLETED)
+        val tomorrow = env.now.plusDays(1).withHour(7).toInstant()
+        // Only the earliest cached ring per alarm: they share one request code.
+        assertEquals(mapOf(id.toInt() to tomorrow.toEpochMilli()), scheduledByRequestCode())
+
+        // That ring fires while still locked: the day after is registered from the cache.
+        AlarmReceiver.handleAsync(env.context, AlarmReceiver.ringIntent(env.context, id, tomorrow))
+        val dayAfter = env.now.plusDays(2).withHour(7).toInstant().toEpochMilli()
+        assertEquals(dayAfter, env.alarmManager.nextAlarmClock.triggerTime)
+        assertEquals(mapOf(id.toInt() to dayAfter), scheduledByRequestCode())
+    }
+
+    @Test
+    fun reschedule_falls_back_to_cache_when_rescheduleAll_fails() = runTest {
+        val ring = env.now.plusHours(5).toInstant().toEpochMilli()
+        val snooze = env.now.plusMinutes(4).toInstant().toEpochMilli()
+        cache.write(listOf(cached(3, ring), cached(3, ring + 86_400_000L)))
+        cache.writeSnooze(cached(4, snooze))
+        RescheduleReceiver.rescheduler = { throw IllegalStateException("database unavailable") }
+        try {
+            RescheduleReceiver.handle(env.context, Intent.ACTION_BOOT_COMPLETED)
+        } finally {
+            RescheduleReceiver.rescheduler = RescheduleReceiver.DEFAULT_RESCHEDULER
+        }
+        assertEquals(mapOf(3 to ring, -4 to snooze), scheduledByRequestCode())
+    }
+
+    @Test
+    fun stale_pending_ring_dropped() = runTest {
+        val id = env.repo.upsert(env.alarm(9, 0, Repeat.Once))
+        cache.addPending(PendingRing(id, env.now.minusDays(2).toInstant().toEpochMilli()))
+        RescheduleReceiver.handle(env.context, Intent.ACTION_BOOT_COMPLETED)
+        assertTrue(env.repo.get(id)!!.enabled)
+        assertTrue(cache.pending().isEmpty())
+    }
+
+    @Test
+    fun ringing_components_are_direct_boot_aware() {
+        val pm = env.context.packageManager
+        fun name(c: Class<*>) = android.content.ComponentName(env.context, c)
+        assertTrue(pm.getReceiverInfo(name(RescheduleReceiver::class.java), 0).directBootAware)
+        assertTrue(pm.getReceiverInfo(name(AlarmReceiver::class.java), 0).directBootAware)
+        assertTrue(pm.getServiceInfo(name(RingingService::class.java), 0).directBootAware)
+        assertTrue(pm.getActivityInfo(name(RingingActivity::class.java), 0).directBootAware)
     }
 
     @Test
