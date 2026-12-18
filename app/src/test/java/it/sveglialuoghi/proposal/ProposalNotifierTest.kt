@@ -103,4 +103,32 @@ class ProposalNotifierTest {
         assertEquals(R.string.tomorrow, dayWordRes(now.plusDays(1).withHour(1), now))
         assertNull(dayWordRes(now.plusDays(2), now))
     }
+
+    @Test
+    fun quiet_hours_boundaries_at_post_time() {
+        AndroidProposalNotifier(env.context, at(7, 0)).show(Proposal(alarm, place, tomorrowAt7(), emptyList()))
+        assertEquals(PROPOSALS_CHANNEL, posted().channelId)
+        nm.cancelAll()
+        AndroidProposalNotifier(env.context, at(23, 0)).show(Proposal(alarm, place, tomorrowAt7(), emptyList()))
+        assertEquals(PROPOSALS_SILENT_CHANNEL, posted().channelId)
+    }
+
+    @Test
+    fun conflict_arm_action_opens_conflict_activity() {
+        val other = env.alarm(6, 30, Repeat.Daily).copy(id = 9)
+        val conflicts = listOf(Conflict.OwnAlarm(other, env.now.plusDays(1).withHour(6).withMinute(30)))
+        AndroidProposalNotifier(env.context, at(20, 0)).show(Proposal(alarm, place, tomorrowAt7(), conflicts))
+        val arm = shadowOf(posted().actions[1].actionIntent)
+        assertTrue(arm.isActivityIntent)
+        assertEquals(ConflictActivity::class.java.name, arm.savedIntent.component!!.className)
+    }
+
+    @Test
+    fun no_conflict_arm_action_is_broadcast() {
+        AndroidProposalNotifier(env.context, at(20, 0)).show(Proposal(alarm, place, tomorrowAt7(), emptyList()))
+        val arm = shadowOf(posted().actions[1].actionIntent)
+        assertTrue(arm.isBroadcastIntent)
+        assertEquals(ProposalActionReceiver::class.java.name, arm.savedIntent.component!!.className)
+        assertEquals(3L, arm.savedIntent.getLongExtra(ProposalActionReceiver.EXTRA_PLACE_ID, -1))
+    }
 }

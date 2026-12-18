@@ -41,9 +41,13 @@ private sealed interface PlaceLoad {
     data class Ready(val place: Place?) : PlaceLoad
 }
 
+/** [showListRequests]: each increase goes back to the alarm list, from wherever the user is. */
 @Composable
-fun AppNavigation(viewModel: AlarmListViewModel = viewModel()) {
+fun AppNavigation(viewModel: AlarmListViewModel = viewModel(), showListRequests: Int = 0) {
     val nav = rememberNavController()
+    LaunchedEffect(showListRequests) {
+        if (showListRequests > 0) nav.popBackStack(LIST, inclusive = false)
+    }
     val placesViewModel: PlacesViewModel = viewModel()
     NavHost(nav, startDestination = LIST) {
         composable(LIST) {

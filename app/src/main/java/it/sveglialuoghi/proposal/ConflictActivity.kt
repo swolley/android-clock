@@ -48,7 +48,8 @@ class ConflictActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val alarmId = intent.getLongExtra(EXTRA_ALARM_ID, -1)
         val ringMillis = intent.getLongExtra(EXTRA_RING_AT, -1)
-        if (alarmId < 0 || ringMillis < 0) {
+        val placeId = intent.getLongExtra(EXTRA_PLACE_ID, -1)
+        if (alarmId < 0 || ringMillis < 0 || placeId < 0) {
             finish()
             return
         }
@@ -57,7 +58,7 @@ class ConflictActivity : ComponentActivity() {
         cancelProposalNotification(app, alarmId)
         // In the app scope: arming must finish even if the dialog is closed at once. Idempotent,
         // so running it again after a rotation is harmless.
-        val armed = ServiceLocator.appScope().async { ProposalActions.arm(app, alarmId, ring) }
+        val armed = ServiceLocator.appScope().async { ProposalActions.arm(app, alarmId, placeId, ring) }
 
         setContent {
             SvegliaTheme {
@@ -133,12 +134,13 @@ class ConflictActivity : ComponentActivity() {
         private const val TAG = "ConflictActivity"
         private const val EXTRA_ALARM_ID = "alarm_id"
         private const val EXTRA_RING_AT = "ring_at"
+        private const val EXTRA_PLACE_ID = "place_id"
         private const val EXTRA_OWN_IDS = "own_ids"
         private const val EXTRA_OWN_RINGS = "own_rings"
         private const val EXTRA_SYSTEM_RING = "system_ring"
         private const val EXTRA_SYSTEM_CREATOR = "system_creator"
 
-        fun intent(context: Context, alarmId: Long, ring: Instant, conflicts: List<Conflict>): Intent {
+        fun intent(context: Context, alarmId: Long, placeId: Long, ring: Instant, conflicts: List<Conflict>): Intent {
             val own = conflicts.filterIsInstance<Conflict.OwnAlarm>()
             val system = conflicts.filterIsInstance<Conflict.SystemClock>().firstOrNull()
             return Intent(context, ConflictActivity::class.java)
@@ -146,6 +148,7 @@ class ConflictActivity : ComponentActivity() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 .putExtra(EXTRA_ALARM_ID, alarmId)
                 .putExtra(EXTRA_RING_AT, ring.toEpochMilli())
+                .putExtra(EXTRA_PLACE_ID, placeId)
                 .putExtra(EXTRA_OWN_IDS, own.map { it.alarm.id }.toLongArray())
                 .putExtra(EXTRA_OWN_RINGS, own.map { it.ring.toInstant().toEpochMilli() }.toLongArray())
                 .putExtra(EXTRA_SYSTEM_RING, system?.ring?.toInstant()?.toEpochMilli() ?: -1L)

@@ -35,15 +35,17 @@ class ProposalActionReceiver : BroadcastReceiver() {
         const val ACTION_DISMISS = "it.sveglialuoghi.action.PROPOSAL_DISMISS"
         const val EXTRA_ALARM_ID = "alarm_id"
         const val EXTRA_RING_AT = "ring_at"
+        const val EXTRA_PLACE_ID = "place_id"
         private const val TAG = "ProposalActionReceiver"
         private const val WORK_TIMEOUT_MILLIS = 8_000L
         private val ACTIONS = setOf(ACTION_ARM, ACTION_DISMISS)
 
-        fun intent(context: Context, action: String, alarmId: Long, ring: Instant): Intent =
+        fun intent(context: Context, action: String, alarmId: Long, placeId: Long, ring: Instant): Intent =
             Intent(context, ProposalActionReceiver::class.java)
                 .setAction(action)
                 .setData(proposalUri(alarmId, ring, action))
                 .putExtra(EXTRA_ALARM_ID, alarmId)
+                .putExtra(EXTRA_PLACE_ID, placeId)
                 .putExtra(EXTRA_RING_AT, ring.toEpochMilli())
 
         /** Removes the notification in every case, stale or not, then applies the action. */
@@ -54,7 +56,7 @@ class ProposalActionReceiver : BroadcastReceiver() {
             cancelProposalNotification(context, alarmId)
             val ring = Instant.ofEpochMilli(intent.getLongExtra(EXTRA_RING_AT, 0L))
             when (intent.action) {
-                ACTION_ARM -> if (!ProposalActions.arm(context, alarmId, ring)) Log.i(TAG, "Stale proposal for alarm $alarmId ignored")
+                ACTION_ARM -> if (!ProposalActions.arm(context, alarmId, intent.getLongExtra(EXTRA_PLACE_ID, -1), ring)) Log.i(TAG, "Stale proposal for alarm $alarmId ignored")
                 ACTION_DISMISS -> ProposalActions.dismiss(context, alarmId, ring)
             }
         }

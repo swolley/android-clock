@@ -108,18 +108,19 @@ class AndroidProposalNotifier(context: Context, private val clock: Clock) : Prop
         val bigText = (listOf(text) + conflictLines).joinToString("\n")
 
         val alarmId = p.alarm.id
+        val placeId = p.place.id
         val ringInstant = ring.toInstant()
         val requestCode = proposalNotificationId(alarmId)
         val dismiss = PendingIntent.getBroadcast(
-            c, requestCode, ProposalActionReceiver.intent(c, ProposalActionReceiver.ACTION_DISMISS, alarmId, ringInstant), FLAGS,
+            c, requestCode, ProposalActionReceiver.intent(c, ProposalActionReceiver.ACTION_DISMISS, alarmId, placeId, ringInstant), FLAGS,
         )
         val arm = if (p.conflicts.isEmpty()) {
             PendingIntent.getBroadcast(
-                c, requestCode, ProposalActionReceiver.intent(c, ProposalActionReceiver.ACTION_ARM, alarmId, ringInstant), FLAGS,
+                c, requestCode, ProposalActionReceiver.intent(c, ProposalActionReceiver.ACTION_ARM, alarmId, placeId, ringInstant), FLAGS,
             )
         } else {
             // Android 12+ forbids starting an activity from a notification's broadcast: go straight to it.
-            PendingIntent.getActivity(c, requestCode, ConflictActivity.intent(c, alarmId, ringInstant, p.conflicts), FLAGS)
+            PendingIntent.getActivity(c, requestCode, ConflictActivity.intent(c, alarmId, placeId, ringInstant, p.conflicts), FLAGS)
         }
         val other = PendingIntent.getActivity(c, requestCode, otherIntent(c, alarmId, ringInstant), FLAGS)
         val open = PendingIntent.getActivity(
@@ -165,12 +166,15 @@ class AndroidProposalNotifier(context: Context, private val clock: Clock) : Prop
         private const val TAG = "ProposalNotifier"
         private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
-        /** "Set another": the app on the alarm list, from a fresh task; the proposal is closed. */
+        /**
+         * "Set another": the app on the alarm list (an open MainActivity is reused and goes back
+         * to the list); the proposal is closed.
+         */
         @VisibleForTesting
         fun otherIntent(context: Context, alarmId: Long, ring: Instant): Intent =
             Intent(context, MainActivity::class.java)
                 .setData(proposalUri(alarmId, ring, "other"))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 .putExtra(MainActivity.EXTRA_CLOSE_PROPOSAL, alarmId)
                 .putExtra(ProposalActionReceiver.EXTRA_RING_AT, ring.toEpochMilli())
     }
