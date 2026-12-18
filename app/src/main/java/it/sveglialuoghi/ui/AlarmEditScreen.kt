@@ -66,7 +66,7 @@ import java.time.format.TextStyle
 
 private enum class RepeatKind { Once, Daily, Weekdays, Days, OnDemand }
 
-private val SNOOZE_CHOICES = listOf(5, 10, 15, 20, 30)
+val SNOOZE_CHOICES = listOf(5, 10, 15, 20, 30)
 
 private fun Repeat.kind() = when (this) {
     Repeat.Once -> RepeatKind.Once

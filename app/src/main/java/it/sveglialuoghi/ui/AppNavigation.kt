@@ -25,7 +25,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import it.sveglialuoghi.R
+import it.sveglialuoghi.ServiceLocator
+import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalContext
 import it.sveglialuoghi.domain.Alarm
 import it.sveglialuoghi.domain.Place
 
@@ -44,6 +46,15 @@ private sealed interface PlaceLoad {
 /** [showListRequests]: each increase goes back to the alarm list, from wherever the user is. */
 @Composable
 fun AppNavigation(viewModel: AlarmListViewModel = viewModel(), showListRequests: Int = 0) {
+    val context = LocalContext.current
+    val listState by viewModel.state.collectAsStateWithLifecycle()
+    val settings = listState?.settings ?: return
+    if (!settings.onboardingDone) {
+        OnboardingScreen(onFinished = {
+            ServiceLocator.appScope().launch { ServiceLocator.settings(context).update { it.copy(onboardingDone = true) } }
+        })
+        return
+    }
     val nav = rememberNavController()
     LaunchedEffect(showListRequests) {
         if (showListRequests > 0) nav.popBackStack(LIST, inclusive = false)
@@ -99,24 +110,6 @@ fun AppNavigation(viewModel: AlarmListViewModel = viewModel(), showListRequests:
                 )
             }
         }
-        // Placeholder: Task 10 (settings) replaces this.
-        composable(SETTINGS) { PlaceholderScreen(R.string.settings_title) { nav.popBackStack() } }
+        composable(SETTINGS) { SettingsScreen(onBack = { nav.popBackStack() }) }
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun PlaceholderScreen(title: Int, onBack: () -> Unit) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-                    }
-                },
-            )
-        },
-    ) { padding -> androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(padding)) }
 }

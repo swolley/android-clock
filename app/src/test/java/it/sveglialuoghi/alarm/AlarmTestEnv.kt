@@ -10,6 +10,7 @@ import it.sveglialuoghi.data.AppDatabase
 import it.sveglialuoghi.data.SettingsStore
 import it.sveglialuoghi.domain.Alarm
 import it.sveglialuoghi.domain.Repeat
+import kotlinx.coroutines.runBlocking
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowAlarmManager
 import java.time.Clock
@@ -32,6 +33,7 @@ class AlarmTestEnv {
     init {
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
         ServiceLocator.installForTest(repo, settings, clock)
+        runBlocking { settings.update { it.copy(onboardingDone = true) } }
     }
 
     fun scheduler() = AlarmScheduler(context, repo, settings, clock)

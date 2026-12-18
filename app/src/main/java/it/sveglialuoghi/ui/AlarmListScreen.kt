@@ -107,6 +107,7 @@ fun AlarmListScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item { ReliabilityBanner() }
             item { NextAlarmHeader(s) }
             item {
                 ProposalsRow(

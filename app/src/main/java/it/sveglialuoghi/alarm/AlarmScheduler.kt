@@ -185,7 +185,7 @@ class AlarmScheduler(
                     Log.e(TAG, "setAlarmClock refused for alarm $alarmId", e)
                 }
             }
-            // TODO(Task 10): show the warning banner when exact alarms are not allowed.
+            // The list shows a red banner when exact alarms are not allowed (ui/ReliabilityBanner).
             // Until then ring late rather than never: an inexact alarm that still fires in Doze.
             // Inexact alarms do not allow a background foreground-service start, so AlarmReceiver
             // falls back to a full-screen notification that starts the ringing from RingingActivity.
