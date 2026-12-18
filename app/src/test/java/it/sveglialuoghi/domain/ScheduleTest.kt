@@ -118,5 +118,12 @@ class ScheduleTest {
         val now = at("2027-10-31T00:00")
         val rings = scheduledRings(a, now, now.plusDays(1))
         assertEquals(1, rings.count { it.toLocalDate() == java.time.LocalDate.of(2027, 10, 31) })
+        assertEquals(ZonedDateTime.parse("2027-10-31T02:30+02:00[Europe/Rome]"), rings.single())
+    }
+
+    @Test
+    fun weekly_skipped_ring_finds_following_week() {
+        val a = alarm(repeat = Repeat.Days(setOf(DayOfWeek.MONDAY)), skippedRing = at("2026-12-28T07:00").toInstant())
+        assertEquals(at("2027-01-04T07:00"), nextRing(a, at("2026-12-21T08:00"), true))
     }
 }

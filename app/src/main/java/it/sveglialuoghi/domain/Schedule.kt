@@ -39,7 +39,7 @@ fun nextRing(alarm: Alarm, now: ZonedDateTime, proposalsOn: Boolean): ZonedDateT
     }
     val onlyArmed = (alarm.placeId != null && proposalsOn) || alarm.repeat == Repeat.OnDemand
     if (!onlyArmed && alarm.enabled) {
-        scheduledRings(alarm, now, now.plusDays(8))
+        scheduledRings(alarm, now, now.plusDays(15))
             .firstOrNull { it.toInstant() != alarm.skippedRing }
             ?.let { candidates += it }
     }
