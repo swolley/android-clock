@@ -1,6 +1,6 @@
-# Sveglia Luoghi
+# Sveglia
 
-App Android nativa (package `it.sveglialuoghi`) per sveglie affidabili che si adattano ai luoghi in cui ti trovi.
+"Sveglia": app Android nativa (package `it.sveglialuoghi`) con sveglie affidabili e proposte basate sui luoghi in cui ti trovi.
 
 ## Funzionalità
 

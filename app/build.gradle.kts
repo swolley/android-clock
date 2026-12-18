@@ -27,10 +27,13 @@ android {
     signingConfigs {
         if (keystoreProps.isNotEmpty()) {
             create("release") {
-                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
-                storePassword = keystoreProps.getProperty("storePassword")
-                keyAlias = keystoreProps.getProperty("keyAlias")
-                keyPassword = keystoreProps.getProperty("keyPassword")
+                fun req(k: String) = requireNotNull(keystoreProps.getProperty(k)) {
+                    "keystore.properties is missing the key '$k'"
+                }
+                storeFile = rootProject.file(req("storeFile"))
+                storePassword = req("storePassword")
+                keyAlias = req("keyAlias")
+                keyPassword = req("keyPassword")
             }
         }
     }

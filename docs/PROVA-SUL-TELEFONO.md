@@ -2,6 +2,8 @@
 
 Guida per installare l'app sul telefono (OnePlus) e verificare che le sveglie suonino davvero. Non servono competenze tecniche.
 
+> Nota: i nomi dei menu di OxygenOS/Android possono variare leggermente a seconda della versione. Se non trovi una voce, usa la ricerca nelle Impostazioni.
+
 ## 1. Installare l'APK
 
 1. Copia il file `app-release.apk` sul telefono (cavo USB, Drive, messaggio a te stesso...).
@@ -15,7 +17,7 @@ Al primo avvio l'app guida passo passo. Concedi:
 - **Notifiche**: senza, non vedrai le sveglie né le proposte.
 - **Sveglie esatte** (Sveglie e promemoria): serve perché suonino all'ora precisa.
 - **Notifiche a schermo intero**: serve perché la sveglia appaia sopra il blocco schermo.
-- **Batteria senza restrizioni**: Impostazioni > App > Sveglia Luoghi > Utilizzo batteria > **Senza restrizioni**, e attiva **Consenti attività in background**. Su OnePlus è fondamentale, altrimenti il sistema può fermare l'app.
+- **Batteria senza restrizioni**: Impostazioni > App > Sveglia > Utilizzo batteria > **Senza restrizioni**, e attiva **Consenti attività in background**. Su OnePlus è fondamentale, altrimenti il sistema può fermare l'app.
 - **Posizione > Consenti sempre**: solo se vuoi usare le proposte di sveglia in base ai luoghi. Senza posizione le sveglie normali funzionano comunque.
 
 Se manca qualcosa di importante, in alto nell'app compare un banner rosso: toccalo per sistemare.
