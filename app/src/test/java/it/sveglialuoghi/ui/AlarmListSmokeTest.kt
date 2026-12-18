@@ -3,12 +3,18 @@ package it.sveglialuoghi.ui
 import android.content.Intent
 import android.provider.AlarmClock
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.core.app.ActivityScenario
 import it.sveglialuoghi.MainActivity
+import it.sveglialuoghi.R
 import it.sveglialuoghi.alarm.RingCache
 import it.sveglialuoghi.alarm.AlarmTestEnv
 import it.sveglialuoghi.alarm.SetAlarmActivity
+import it.sveglialuoghi.domain.Place
 import it.sveglialuoghi.domain.Repeat
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -50,6 +56,26 @@ class AlarmListSmokeTest {
             }
         }
         assertTrue(RingCache(env.context).read().isNotEmpty())
+    }
+
+    @Test
+    fun proposalsSwitchDisabledWithHintWhenThereAreNoPlaces() {
+        val hint = env.context.getString(R.string.proposals_hint_no_places)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitUntil(5_000) { compose.onAllNodesWithText(hint).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(isToggleable()).assertIsNotEnabled()
+        }
+    }
+
+    @Test
+    fun proposalsSwitchEnabledWithoutHintOnceAPlaceExists() {
+        runBlocking { env.repo.upsertPlace(Place(0, "Office", 45.0, 9.0, 300)) }
+        val hint = env.context.getString(R.string.proposals_hint_no_places)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitUntil(5_000) { compose.onAllNodes(isToggleable()).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(isToggleable()).assertIsEnabled()
+            compose.onAllNodesWithText(hint).assertCountEquals(0)
+        }
     }
 
     @Test

@@ -113,6 +113,8 @@ fun AlarmListScreen(
             item {
                 ProposalsRow(
                     on = s.settings.proposalsOn,
+                    hasPlaces = s.places.isNotEmpty(),
+                    onPlaces = onPlaces,
                     snackbar = snackbar,
                     onToggle = viewModel::onProposalsToggled,
                     onProposeNow = viewModel::onProposeNow,

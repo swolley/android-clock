@@ -64,11 +64,15 @@ private fun openNotificationSettings(context: Context) = context.startActivity(
  * The "Place suggestions" switch. Switching on first asks for precise location (without it the
  * switch stays off), then notifications (Android 13+), then explains and asks for background
  * location (Android 10+; on 11+ the system opens the app's settings). Proposals are switched on
- * whatever the answer to the last two: a persistent hint says what is missing.
+ * whatever the answer to the last two: a persistent hint says what is missing. With no place
+ * saved there is nothing to propose: the switch cannot be switched on, no permission is asked,
+ * and a hint leads to the places screen.
  */
 @Composable
 fun ProposalsRow(
     on: Boolean,
+    hasPlaces: Boolean,
+    onPlaces: () -> Unit,
     snackbar: SnackbarHostState,
     onToggle: (Boolean) -> Unit,
     onProposeNow: () -> Unit,
@@ -165,9 +169,11 @@ fun ProposalsRow(
         )
     }
 
+    // Switching off is always allowed, e.g. after the last place was deleted.
+    val canToggle = on || hasPlaces
     Column {
         Row(
-            Modifier.fillMaxWidth().clickable { toggle(!on) },
+            Modifier.fillMaxWidth().clickable(enabled = canToggle) { toggle(!on) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -175,8 +181,9 @@ fun ProposalsRow(
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.weight(1f),
             )
-            Switch(checked = on, onCheckedChange = ::toggle)
+            Switch(checked = on, onCheckedChange = ::toggle, enabled = canToggle)
         }
+        if (!hasPlaces) Hint(R.string.proposals_hint_no_places, onClick = onPlaces)
         if (on) {
             when {
                 !permissions.fine -> Hint(R.string.proposals_hint_no_location) { openAppSettings(context) }
