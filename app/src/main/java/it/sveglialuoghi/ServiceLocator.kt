@@ -10,7 +10,7 @@ import it.sveglialuoghi.data.AppDatabase
 import it.sveglialuoghi.data.SettingsStore
 import it.sveglialuoghi.location.FusedLocationSource
 import it.sveglialuoghi.location.LocationSource
-import it.sveglialuoghi.proposal.NoOpProposalNotifier
+import it.sveglialuoghi.proposal.AndroidProposalNotifier
 import it.sveglialuoghi.proposal.ProposalNotifier
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -62,9 +62,8 @@ object ServiceLocator {
     fun locationSource(context: Context): LocationSource =
         locationSourceOverride ?: FusedLocationSource(context.applicationContext)
 
-    /** Task 9 replaces the no-op with the proposal notification. */
-    @Suppress("UNUSED_PARAMETER")
-    fun proposalNotifier(context: Context): ProposalNotifier = proposalNotifierOverride ?: NoOpProposalNotifier
+    fun proposalNotifier(context: Context): ProposalNotifier =
+        proposalNotifierOverride ?: AndroidProposalNotifier(context, clock())
 
     /** The system clock in the current time zone, or the test clock. Safe before the first unlock. */
     fun clock(): Clock = clockOverride ?: Clock.systemDefaultZone()

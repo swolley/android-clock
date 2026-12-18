@@ -73,4 +73,21 @@
     <string name="not_now">Not now</string>
     <string name="channel_location_checks">Location checks</string>
     <string name="location_check_running">Checking location for place suggestions</string>
+    <string name="channel_proposals">Place suggestions</string>
+    <string name="channel_proposals_silent">Quiet place suggestions</string>
+    <string name="proposal_title">You\'re at %1$s</string>
+    <string name="proposal_text">Suggested alarm: %1$s %2$s, %3$s</string>
+    <string name="conflict_own">%1$s %2$s is already set</string>
+    <string name="conflict_system">A Clock alarm is already set for %1$s</string>
+    <string name="today">today</string>
+    <string name="tomorrow">tomorrow</string>
+    <string name="action_dismiss">Skip today</string>
+    <string name="action_arm">Set %1$s %2$s</string>
+    <string name="action_other">Set another</string>
+    <string name="conflict_question_own">Turn off %1$s %2$s?</string>
+    <string name="conflict_question_system">Turn off the Clock alarm at %1$s?</string>
+    <string name="conflict_disable">Turn off</string>
+    <string name="conflict_keep">Keep on</string>
+    <string name="conflict_open_clock">Open Clock</string>
+    <string name="no_clock_app">No clock app found</string>
 </resources>

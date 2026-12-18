@@ -19,7 +19,19 @@
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- "Open Clock" in the conflict dialog: the app that set the system alarm, or a clock app. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.SHOW_ALARMS" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
+        android:name=".SvegliaApp"
         android:allowBackup="false"
         android:label="@string/app_name"
         android:supportsRtl="true"
@@ -84,6 +96,19 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <!-- Conflict questions after "Set" on a proposal; reached only from our notification. -->
+        <activity
+            android:name=".proposal.ConflictActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Sveglia.Translucent" />
+
+        <!-- Proposal notification buttons; explicit PendingIntents only. -->
+        <receiver
+            android:name=".proposal.ProposalActionReceiver"
+            android:exported="false" />
 
         <!-- Reached only through the explicit PendingIntent given to Play services geofencing. -->
         <receiver

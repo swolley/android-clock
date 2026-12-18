@@ -73,4 +73,21 @@
     <string name="not_now">Non ora</string>
     <string name="channel_location_checks">Controlli della posizione</string>
     <string name="location_check_running">Controllo della posizione per le proposte</string>
+    <string name="channel_proposals">Proposte</string>
+    <string name="channel_proposals_silent">Proposte silenziose</string>
+    <string name="proposal_title">Sei a %1$s</string>
+    <string name="proposal_text">Sveglia proposta: %1$s %2$s, %3$s</string>
+    <string name="conflict_own">C\'è già %1$s %2$s</string>
+    <string name="conflict_system">C\'è già una sveglia dell\'Orologio alle %1$s</string>
+    <string name="today">oggi</string>
+    <string name="tomorrow">domani</string>
+    <string name="action_dismiss">Annulla per oggi</string>
+    <string name="action_arm">Imposta %1$s %2$s</string>
+    <string name="action_other">Imposta un\'altra</string>
+    <string name="conflict_question_own">Disattivare %1$s %2$s?</string>
+    <string name="conflict_question_system">Disattivare la sveglia dell\'Orologio delle %1$s?</string>
+    <string name="conflict_disable">Disattiva</string>
+    <string name="conflict_keep">Lascia attiva</string>
+    <string name="conflict_open_clock">Apri Orologio</string>
+    <string name="no_clock_app">Nessuna app Orologio trovata</string>
 </resources>
