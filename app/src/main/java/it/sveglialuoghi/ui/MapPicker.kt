@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -109,8 +110,9 @@ fun MapPicker(
         }
     }
 
+    // osmdroid draws tiles and overlays past its own bounds; clip so it never covers the fields.
     AndroidView(
-        modifier = modifier,
+        modifier = modifier.clipToBounds(),
         factory = { map },
         update = { view ->
             // Keep the tap overlay (index 0) and rebuild the circle and pin.

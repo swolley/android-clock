@@ -176,7 +176,7 @@ fun PlaceEditScreen(
                             Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete))
                         }
                     }
-                    TextButton(enabled = !busy, onClick = {
+                    TextButton(enabled = !busy && error == null, onClick = {
                         if (error != null) {
                             showError = true
                         } else {
@@ -227,8 +227,12 @@ fun PlaceEditScreen(
                 onValueChange = { radius = it },
                 valueRange = MIN_RADIUS.toFloat()..MAX_RADIUS.toFloat(),
             )
-            if (showError && error != null) {
-                Text(stringResource(error), color = MaterialTheme.colorScheme.error)
+            if (error != null) {
+                Text(
+                    stringResource(error),
+                    color = if (showError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
     }
