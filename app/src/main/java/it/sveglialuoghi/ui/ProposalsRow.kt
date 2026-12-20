@@ -39,19 +39,25 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import it.sveglialuoghi.R
 import it.sveglialuoghi.location.LocationPermissions
+import it.sveglialuoghi.location.ProposalCheck
 import kotlinx.coroutines.launch
 
-private data class PermissionState(val fine: Boolean, val background: Boolean, val notifications: Boolean)
+private data class PermissionState(val fine: Boolean, val background: Boolean, val notifications: Boolean, val locationOn: Boolean)
 
 private fun readPermissions(context: Context) = PermissionState(
     fine = LocationPermissions.hasFine(context),
     background = LocationPermissions.hasBackground(context),
     notifications = LocationPermissions.hasNotifications(context),
+    locationOn = ProposalCheck.isLocationEnabled(context),
 )
 
-private fun openAppSettings(context: Context) = context.startActivity(
+internal fun openAppSettings(context: Context) = context.startActivity(
     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+)
+
+internal fun openLocationSettings(context: Context) = context.startActivity(
+    Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
 )
 
 private fun openNotificationSettings(context: Context) = context.startActivity(
@@ -75,6 +81,7 @@ fun ProposalsRow(
     onPlaces: () -> Unit,
     snackbar: SnackbarHostState,
     onToggle: (Boolean) -> Unit,
+    checking: Boolean,
     onProposeNow: () -> Unit,
     onResumed: (permissionsChanged: Boolean) -> Unit,
 ) {
@@ -88,7 +95,7 @@ fun ProposalsRow(
     // Back to the list (e.g. from the system settings): refresh the hints and the geofences.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         val now = readPermissions(context)
-        val locationChanged = now.fine != permissions.fine || now.background != permissions.background
+        val locationChanged = now.fine != permissions.fine || now.background != permissions.background || now.locationOn != permissions.locationOn
         permissions = now
         if (on) onResumed(locationChanged)
     }
@@ -189,9 +196,10 @@ fun ProposalsRow(
                 !permissions.fine -> Hint(R.string.proposals_hint_no_location) { openAppSettings(context) }
                 !permissions.background -> Hint(R.string.proposals_hint_no_background) { openAppSettings(context) }
             }
+            if (permissions.fine && !permissions.locationOn) Hint(R.string.proposals_hint_location_off) { openLocationSettings(context) }
             if (!permissions.notifications) Hint(R.string.proposals_hint_no_notifications) { openNotificationSettings(context) }
-            Button(onClick = onProposeNow, modifier = Modifier.padding(top = 4.dp)) {
-                Text(stringResource(R.string.propose_now))
+            Button(onClick = onProposeNow, enabled = !checking, modifier = Modifier.padding(top = 4.dp)) {
+                Text(stringResource(if (checking) R.string.propose_checking else R.string.propose_now))
             }
         }
     }

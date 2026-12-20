@@ -123,4 +123,16 @@
     <string name="snoozed_until">Snoozed until %1$s</string>
     <string name="action_dismiss_snooze">Dismiss</string>
     <string name="proposals_hint_no_places">Add a place first to get suggestions. Tap to open Places.</string>
+    <string name="proposals_hint_location_off">Location is off on the phone: no suggestions. Tap to turn it on.</string>
+    <string name="propose_checking">Looking for your position…</string>
+    <string name="check_off">Place suggestions are off.</string>
+    <string name="check_no_permission">Location isn\'t allowed for this app.</string>
+    <string name="check_location_off">Location is switched off on the phone.</string>
+    <string name="check_no_fix">Couldn\'t find your position. Try again outdoors or with Wi-Fi on.</string>
+    <string name="check_no_places">No places saved.</string>
+    <string name="check_not_in_place">You are %2$d m from %1$s. Suggestions start inside the place\'s radius.</string>
+    <string name="check_no_alarm_here">No alarm is linked to %1$s.</string>
+    <string name="check_nothing_due">You are at %1$s, but none of its alarms rings in the next %2$d hours.</string>
+    <string name="check_already_done">Nothing new: the alarms of this place are already on or skipped.</string>
+    <string name="check_proposed">Suggestions sent: %1$d</string>
 </resources>

@@ -17,17 +17,11 @@ import androidx.work.workDataOf
 import it.sveglialuoghi.R
 import it.sveglialuoghi.ServiceLocator
 import it.sveglialuoghi.domain.GeoPoint
-import it.sveglialuoghi.domain.Proposal
-import it.sveglialuoghi.domain.ProposalKey
 import it.sveglialuoghi.domain.SystemAlarm
-import it.sveglialuoghi.domain.computeProposals
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
-import java.time.ZonedDateTime
 
 /**
  * One proposal check: where is the phone, which place alarms are due within the lead, and which
@@ -40,7 +34,7 @@ import java.time.ZonedDateTime
 class ProposalWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         try {
-            checkLock.withLock { check(applicationContext) }
+            check(applicationContext)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -71,29 +65,13 @@ class ProposalWorker(context: Context, params: WorkerParameters) : CoroutineWork
     }
 
     private suspend fun check(context: Context) {
-        val settings = ServiceLocator.settings(context).current()
-        if (!settings.proposalsOn) return
-        // Only the periodic run: the geofence-triggered one would trigger itself again.
-        if (inputData.getBoolean(KEY_PERIODIC, false)) geofenceSync(context, false)
-        val repo = ServiceLocator.repository(context)
-        val now = ZonedDateTime.now(ServiceLocator.clock())
-        repo.pruneProposals(now.minusDays(LOG_KEEP_DAYS).toInstant())
-
-        val point = triggeringLocation(now.toInstant()) ?: ServiceLocator.locationSource(context).current() ?: return
-        val proposals = computeProposals(
-            now = now,
-            point = point,
-            alarms = repo.allAlarms(),
-            places = repo.allPlaces(),
-            alreadyProposed = repo.proposedKeys(),
-            leadHours = settings.leadHours,
-            systemNextAlarm = systemNextAlarm(context, now.zone),
+        val now = Instant.now(ServiceLocator.clock())
+        // Only the periodic run syncs: the geofence-triggered one would trigger itself again.
+        ProposalCheck.run(
+            context,
+            trigger = triggeringLocation(now),
+            syncGeofences = inputData.getBoolean(KEY_PERIODIC, false),
         )
-        val notifier = ServiceLocator.proposalNotifier(context)
-        for (p in proposals) {
-            repo.markProposed(p.key)
-            notifier.show(p)
-        }
     }
 
     /** The geofence's triggering fix, if given and at most [MAX_FIX_AGE] old. */
@@ -104,11 +82,8 @@ class ProposalWorker(context: Context, params: WorkerParameters) : CoroutineWork
         return GeoPoint(inputData.getDouble(KEY_LAT, 0.0), inputData.getDouble(KEY_LON, 0.0))
     }
 
-    private val Proposal.key get() = ProposalKey(alarm.id, ring.toInstant())
-
     companion object {
         private const val TAG = "ProposalWorker"
-        private const val LOG_KEEP_DAYS = 2L
         private const val CHANNEL_ID = "location_checks"
         private const val NOTIFICATION_ID = 8001
         private val MAX_FIX_AGE: Duration = Duration.ofHours(2)
@@ -122,9 +97,6 @@ class ProposalWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
         fun triggeredInput(point: GeoPoint, fix: Instant): Data =
             workDataOf(KEY_LAT to point.lat, KEY_LON to point.lon, KEY_FIX_MILLIS to fix.toEpochMilli())
-
-        /** A periodic and an on-demand check running together must not propose the same ring twice. */
-        private val checkLock = Mutex()
 
         @VisibleForTesting
         val DEFAULT_GEOFENCE_SYNC: suspend (Context, Boolean) -> Unit = { c, initial -> GeofenceRegistrar.sync(c, initial) }

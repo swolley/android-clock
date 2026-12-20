@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,7 +52,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import android.content.Context
 import it.sveglialuoghi.R
+import it.sveglialuoghi.location.CheckOutcome
 import it.sveglialuoghi.domain.Alarm
 import it.sveglialuoghi.domain.Place
 import it.sveglialuoghi.domain.displayName
@@ -72,6 +75,16 @@ fun AlarmListScreen(
     val deletedText = stringResource(R.string.alarm_deleted)
     val undoText = stringResource(R.string.undo)
     var menuOpen by remember { mutableStateOf(false) }
+    val checking by viewModel.checking.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    LaunchedEffect(viewModel) {
+        viewModel.checkResults.collect { outcome ->
+            val (message, action) = checkMessage(context, outcome)
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar(message, actionLabel = action?.first, duration = SnackbarDuration.Long)
+            if (result == SnackbarResult.ActionPerformed) action?.second?.invoke()
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -117,6 +130,7 @@ fun AlarmListScreen(
                     onPlaces = onPlaces,
                     snackbar = snackbar,
                     onToggle = viewModel::onProposalsToggled,
+                    checking = checking,
                     onProposeNow = viewModel::onProposeNow,
                     onResumed = viewModel::onListResumed,
                 )
@@ -227,5 +241,22 @@ private fun AlarmCard(alarm: Alarm, place: Place?, on: Boolean, onToggle: (Boole
                 modifier = Modifier.semantics { contentDescription = switchLabel },
             )
         }
+    }
+}
+
+/** The text of a manual check's result, with an optional action (label and what it does). */
+private fun checkMessage(context: Context, outcome: CheckOutcome): Pair<String, Pair<String, () -> Unit>?> {
+    val settings = context.getString(R.string.open_settings)
+    return when (outcome) {
+        CheckOutcome.ProposalsOff -> context.getString(R.string.check_off) to null
+        CheckOutcome.NoPermission -> context.getString(R.string.check_no_permission) to (settings to { openAppSettings(context) })
+        CheckOutcome.LocationOff -> context.getString(R.string.check_location_off) to (settings to { openLocationSettings(context) })
+        CheckOutcome.NoFix -> context.getString(R.string.check_no_fix) to null
+        CheckOutcome.NoPlaces -> context.getString(R.string.check_no_places) to null
+        is CheckOutcome.NotInPlace -> context.getString(R.string.check_not_in_place, outcome.nearest, outcome.meters) to null
+        is CheckOutcome.NoAlarmHere -> context.getString(R.string.check_no_alarm_here, outcome.place) to null
+        is CheckOutcome.NothingDue -> context.getString(R.string.check_nothing_due, outcome.place, outcome.leadHours) to null
+        CheckOutcome.AlreadyDone -> context.getString(R.string.check_already_done) to null
+        is CheckOutcome.Proposed -> context.getString(R.string.check_proposed, outcome.count) to null
     }
 }

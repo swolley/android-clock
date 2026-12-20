@@ -123,4 +123,16 @@
     <string name="snoozed_until">Posticipata alle %1$s</string>
     <string name="action_dismiss_snooze">Annulla</string>
     <string name="proposals_hint_no_places">Aggiungi prima un luogo per ricevere proposte. Tocca per aprire Luoghi.</string>
+    <string name="proposals_hint_location_off">La posizione è disattivata sul telefono: nessuna proposta. Tocca per attivarla.</string>
+    <string name="propose_checking">Cerco la tua posizione…</string>
+    <string name="check_off">I suggerimenti per luogo sono disattivati.</string>
+    <string name="check_no_permission">La posizione non è consentita a questa app.</string>
+    <string name="check_location_off">La posizione è disattivata sul telefono.</string>
+    <string name="check_no_fix">Non riesco a trovare la tua posizione. Riprova all\'aperto o con il Wi-Fi attivo.</string>
+    <string name="check_no_places">Nessun luogo salvato.</string>
+    <string name="check_not_in_place">Sei a %2$d m da %1$s. I suggerimenti partono dentro il raggio del luogo.</string>
+    <string name="check_no_alarm_here">Nessuna sveglia è collegata a %1$s.</string>
+    <string name="check_nothing_due">Sei a %1$s, ma nessuna sua sveglia suona nelle prossime %2$d ore.</string>
+    <string name="check_already_done">Niente di nuovo: le sveglie di questo luogo sono già attive o saltate.</string>
+    <string name="check_proposed">Proposte inviate: %1$d</string>
 </resources>

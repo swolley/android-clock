@@ -25,7 +25,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -36,7 +36,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -52,9 +51,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationServices
-import com.google.android.gms.location.Priority
-import com.google.android.gms.tasks.CancellationTokenSource
 import it.sveglialuoghi.R
+import it.sveglialuoghi.ServiceLocator
 import it.sveglialuoghi.domain.Place
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -109,8 +107,6 @@ fun PlaceEditScreen(
     val settingsText = stringResource(R.string.open_settings)
     val failedText = stringResource(R.string.location_failed)
     val fusedClient = remember { LocationServices.getFusedLocationProviderClient(context) }
-    val cancellation = remember { CancellationTokenSource() }
-    DisposableEffect(Unit) { onDispose { cancellation.cancel() } }
 
     // Without a pin the map starts on the last known fix when permission is already granted.
     LaunchedEffect(Unit) {
@@ -122,19 +118,18 @@ fun PlaceEditScreen(
         }
     }
 
-    @SuppressLint("MissingPermission")
+    // GPS, then cells and Wi-Fi, then the last known position.
     fun fetchCurrent() {
-        fusedClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, cancellation.token)
-            .addOnSuccessListener { loc ->
-                if (loc == null) {
-                    scope.launch { snackbar.showSnackbar(failedText) }
-                } else {
-                    lat = loc.latitude
-                    lon = loc.longitude
-                    focus = MapFocus(loc.latitude, loc.longitude, (focus?.token ?: 0) + 1)
-                }
+        scope.launch {
+            val point = ServiceLocator.locationSource(context).current()
+            if (point == null) {
+                snackbar.showSnackbar(failedText)
+            } else {
+                lat = point.lat
+                lon = point.lon
+                focus = MapFocus(point.lat, point.lon, (focus?.token ?: 0) + 1)
             }
-            .addOnFailureListener { scope.launch { snackbar.showSnackbar(failedText) } }
+        }
     }
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
@@ -205,7 +200,7 @@ fun PlaceEditScreen(
                 onPick = { la, lo -> lat = la; lon = lo },
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp),
             )
-            OutlinedButton(
+            FilledTonalButton(
                 onClick = {
                     if (hasLocationPermission(context)) {
                         fetchCurrent()

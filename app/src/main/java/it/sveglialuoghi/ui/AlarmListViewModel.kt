@@ -13,8 +13,14 @@ import it.sveglialuoghi.domain.Repeat
 import it.sveglialuoghi.domain.nextRing
 import it.sveglialuoghi.domain.scheduledRings
 import it.sveglialuoghi.location.GeofenceRegistrar
+import it.sveglialuoghi.location.CheckOutcome
+import it.sveglialuoghi.location.ProposalCheck
 import it.sveglialuoghi.location.ProposalChecks
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.delay
@@ -164,8 +170,31 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
         ServiceLocator.appScope().launch { GeofenceRegistrar.sync(app, initialTrigger = permissionsChanged) }
     }
 
-    /** A proposal check right now. */
-    fun onProposeNow() = ProposalChecks.runNow(getApplication())
+    private val _checking = MutableStateFlow(false)
+    val checking: StateFlow<Boolean> = _checking
+    private val _checkResults = MutableSharedFlow<CheckOutcome>(extraBufferCapacity = 1)
+
+    /** What each manual check found, to tell the user. */
+    val checkResults: SharedFlow<CheckOutcome> = _checkResults
+
+    /** A proposal check right now, in the app, so the user hears what it found. */
+    fun onProposeNow() {
+        if (_checking.value) return
+        _checking.value = true
+        ServiceLocator.appScope().launch {
+            val outcome = try {
+                ProposalCheck.run(getApplication(), manual = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("AlarmListViewModel", "Manual check failed", e)
+                CheckOutcome.NoFix
+            } finally {
+                _checking.value = false
+            }
+            _checkResults.emit(outcome)
+        }
+    }
 }
 
 private const val GEOFENCE_SYNC_TIMEOUT_MILLIS = 10_000L

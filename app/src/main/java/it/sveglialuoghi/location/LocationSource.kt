@@ -5,6 +5,7 @@ import android.content.Context
 import android.location.Location
 import android.os.SystemClock
 import android.util.Log
+import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
@@ -20,7 +21,7 @@ interface LocationSource {
 }
 
 /**
- * Fused location: a fresh high-accuracy fix within [TIMEOUT], else the last known location if at
+ * Fused location: a fresh GPS fix within [GPS_TIMEOUT], else a network (cells, Wi-Fi) fix within [NETWORK_TIMEOUT], else the last known location if at
  * most [MAX_LAST_AGE] old. Null on missing permission, timeout or any error.
  */
 class FusedLocationSource(context: Context) : LocationSource {
@@ -31,16 +32,9 @@ class FusedLocationSource(context: Context) : LocationSource {
         if (!LocationPermissions.hasAny(context)) return null
         return try {
             val client = LocationServices.getFusedLocationProviderClient(context)
-            val fresh = attempt("current location") {
-                val cancel = CancellationTokenSource()
-                try {
-                    withTimeoutOrNull(TIMEOUT.toMillis()) {
-                        client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, cancel.token).await(cancel)
-                    }
-                } finally {
-                    cancel.cancel()
-                }
-            }
+            // GPS first; indoors or without a fix, cell towers and Wi-Fi (network location).
+            val fresh = fix(client, Priority.PRIORITY_HIGH_ACCURACY, GPS_TIMEOUT)
+                ?: fix(client, Priority.PRIORITY_BALANCED_POWER_ACCURACY, NETWORK_TIMEOUT)
             (fresh ?: attempt("last location") { client.lastLocation.await()?.takeIf { it.age() <= MAX_LAST_AGE } })
                 ?.let { GeoPoint(it.latitude, it.longitude) }
         } catch (e: CancellationException) {
@@ -50,6 +44,19 @@ class FusedLocationSource(context: Context) : LocationSource {
             null
         }
     }
+
+    @SuppressLint("MissingPermission") // only called after the permission check in current()
+    private suspend fun fix(client: FusedLocationProviderClient, priority: Int, timeout: Duration): Location? =
+        attempt("current location ($priority)") {
+            val cancel = CancellationTokenSource()
+            try {
+                withTimeoutOrNull(timeout.toMillis()) {
+                    client.getCurrentLocation(priority, cancel.token).await(cancel)
+                }
+            } finally {
+                cancel.cancel()
+            }
+        }
 
     private suspend fun attempt(what: String, block: suspend () -> Location?): Location? = try {
         block()
@@ -65,7 +72,8 @@ class FusedLocationSource(context: Context) : LocationSource {
 
     private companion object {
         const val TAG = "FusedLocationSource"
-        val TIMEOUT: Duration = Duration.ofSeconds(30)
+        val GPS_TIMEOUT: Duration = Duration.ofSeconds(20)
+        val NETWORK_TIMEOUT: Duration = Duration.ofSeconds(10)
         val MAX_LAST_AGE: Duration = Duration.ofHours(2)
     }
 }

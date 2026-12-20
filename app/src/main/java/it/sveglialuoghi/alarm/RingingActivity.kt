@@ -11,14 +11,22 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,12 +34,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -40,6 +59,9 @@ import androidx.core.content.ContextCompat
 import it.sveglialuoghi.R
 import it.sveglialuoghi.ui.theme.SvegliaTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import java.time.Instant
 import java.util.Date
 
@@ -134,14 +156,87 @@ private fun RingingScreen(title: String, onStop: () -> Unit, onSnooze: () -> Uni
             Spacer(Modifier.height(16.dp))
             Text(title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
             Spacer(Modifier.height(64.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
-                FilledTonalButton(onClick = onSnooze, modifier = Modifier.weight(1f).height(72.dp)) {
-                    Text(stringResource(R.string.ringing_snooze), fontSize = 20.sp)
-                }
-                Button(onClick = onStop, modifier = Modifier.weight(1f).height(72.dp)) {
-                    Text(stringResource(R.string.ringing_stop), fontSize = 20.sp)
-                }
-            }
+            SlideToAct(onSnooze = onSnooze, onStop = onStop)
         }
     }
 }
+
+/**
+ * The classic ringing control: a round handle in the middle of a track. Slide it left to snooze,
+ * right to stop; let go early and it springs back. TalkBack gets both as custom actions.
+ */
+@Composable
+private fun SlideToAct(onSnooze: () -> Unit, onStop: () -> Unit) {
+    val offset = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    var widthPx by remember { mutableIntStateOf(0) }
+    var done by remember { mutableStateOf(false) }
+    val handleSize = 72.dp
+    val handlePx = with(LocalDensity.current) { handleSize.toPx() }
+    val maxTravel = ((widthPx - handlePx) / 2f).coerceAtLeast(1f)
+    val snoozeLabel = stringResource(R.string.ringing_snooze)
+    val stopLabel = stringResource(R.string.ringing_stop)
+
+    fun finish(snooze: Boolean) {
+        if (done) return
+        done = true
+        if (snooze) onSnooze() else onStop()
+    }
+
+    // Labels fade as the handle covers them.
+    val progress = (abs(offset.value) / maxTravel).coerceIn(0f, 1f)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(88.dp)
+            .clip(RoundedCornerShape(44.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .onSizeChanged { widthPx = it.width }
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction(snoozeLabel) { finish(true); true },
+                    CustomAccessibilityAction(stopLabel) { finish(false); true },
+                )
+            },
+    ) {
+        Text(
+            "‹ $snoozeLabel",
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = 24.dp).alpha(1f - progress),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Text(
+            "$stopLabel ›",
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 24.dp).alpha(1f - progress),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Box(
+            Modifier
+                .align(Alignment.Center)
+                .offset { IntOffset(offset.value.roundToInt(), 0) }
+                .size(handleSize)
+                .background(MaterialTheme.colorScheme.primary, CircleShape)
+                .pointerInput(maxTravel) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            scope.launch {
+                                if (abs(offset.value) >= maxTravel * COMPLETE_AT) {
+                                    finish(snooze = offset.value < 0)
+                                } else {
+                                    offset.animateTo(0f)
+                                }
+                            }
+                        },
+                        onDragCancel = { scope.launch { offset.animateTo(0f) } },
+                    ) { change, drag ->
+                        change.consume()
+                        scope.launch { offset.snapTo((offset.value + drag).coerceIn(-maxTravel, maxTravel)) }
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Filled.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
+        }
+    }
+}
+
+private const val COMPLETE_AT = 0.85f
