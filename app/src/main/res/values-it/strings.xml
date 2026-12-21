@@ -75,7 +75,6 @@
     <string name="channel_proposals">Proposte</string>
     <string name="channel_proposals_silent">Proposte silenziose</string>
     <string name="proposal_title">Attivare %1$s %2$s?</string>
-    <string name="proposal_text">Sei a %1$s. Suona %2$s, poi nei suoi giorni.</string>
     <string name="conflict_own">C\'è già %1$s %2$s</string>
     <string name="conflict_system">C\'è già una sveglia dell\'Orologio alle %1$s</string>
     <string name="today">oggi</string>
@@ -145,4 +144,7 @@
     <string name="skip_next">Salta la prossima sveglia</string>
     <string name="cancel_skip">Annulla salto</string>
     <string name="skipped_ring">Saltata: %1$s %2$s</string>
+    <string name="proposal_text_once">Sei a %1$s. Suona %2$s.</string>
+    <string name="proposal_text_repeat">Sei a %1$s. Suona %2$s e poi nei giorni impostati.</string>
+    <string name="proposal_on_date">%1$s</string>
 </resources>

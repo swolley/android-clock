@@ -69,7 +69,7 @@ class ProposalNotifierTest {
         val time = formatTime(c, 7, 0)
         assertEquals(c.getString(R.string.proposal_title, "Lavoro", time), n.extras.getString(Notification.EXTRA_TITLE))
         assertEquals(
-            c.getString(R.string.proposal_text, "Casa", c.getString(R.string.tomorrow)),
+            c.getString(R.string.proposal_text_repeat, "Casa", c.getString(R.string.tomorrow)),
             n.extras.getCharSequence(Notification.EXTRA_TEXT).toString(),
         )
         assertEquals(
@@ -130,5 +130,37 @@ class ProposalNotifierTest {
         assertTrue(arm.isBroadcastIntent)
         assertEquals(ProposalActionReceiver::class.java.name, arm.savedIntent.component!!.className)
         assertEquals(3L, arm.savedIntent.getLongExtra(ProposalActionReceiver.EXTRA_PLACE_ID, -1))
+    }
+
+    @Test
+    fun proposal_text_once_says_only_when_it_rings() {
+        val c = env.context
+        val now = env.now.withHour(20)
+        val text = proposalText(c, "Casa", Repeat.Once, now.plusDays(1).withHour(7), now)
+        assertEquals(c.getString(R.string.proposal_text_once, "Casa", c.getString(R.string.tomorrow)), text)
+        val repeating = proposalText(c, "Casa", Repeat.Daily, now.plusDays(1).withHour(7), now)
+        assertEquals(c.getString(R.string.proposal_text_repeat, "Casa", c.getString(R.string.tomorrow)), repeating)
+    }
+
+    @Test
+    fun proposal_text_later_date_has_weekday_and_date() {
+        val c = env.context
+        val now = env.now.withHour(20) // Friday 18 December 2026
+        val text = proposalText(c, "Casa", Repeat.Daily, now.plusDays(3).withHour(7), now)
+        assertTrue(text, text.contains("Monday"))
+        assertTrue(text, text.contains("21"))
+        assertTrue(text, text.contains("December"))
+        assertFalse(text, text.contains("/"))
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "it")
+    fun proposal_text_in_italian() {
+        val now = env.now.withHour(20)
+        assertEquals(
+            "Sei a Casa. Suona lunedì 21 dicembre e poi nei giorni impostati.",
+            proposalText(env.context, "Casa", Repeat.Daily, now.plusDays(3).withHour(7), now),
+        )
+        assertEquals("Sei a Casa. Suona domani.", proposalText(env.context, "Casa", Repeat.Once, now.plusDays(1).withHour(7), now))
     }
 }

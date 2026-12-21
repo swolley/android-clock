@@ -75,7 +75,6 @@
     <string name="channel_proposals">Place suggestions</string>
     <string name="channel_proposals_silent">Quiet place suggestions</string>
     <string name="proposal_title">Turn on %1$s %2$s?</string>
-    <string name="proposal_text">You\'re at %1$s. It rings %2$s, then on its days.</string>
     <string name="conflict_own">%1$s %2$s is already set</string>
     <string name="conflict_system">A Clock alarm is already set for %1$s</string>
     <string name="today">today</string>
@@ -145,4 +144,7 @@
     <string name="skip_next">Skip next alarm</string>
     <string name="cancel_skip">Cancel skip</string>
     <string name="skipped_ring">Skipped: %1$s %2$s</string>
+    <string name="proposal_text_once">You\'re at %1$s. It rings %2$s.</string>
+    <string name="proposal_text_repeat">You\'re at %1$s. It rings %2$s, then again on its days.</string>
+    <string name="proposal_on_date">on %1$s</string>
 </resources>

@@ -15,6 +15,7 @@ import it.sveglialuoghi.MainActivity
 import it.sveglialuoghi.R
 import it.sveglialuoghi.domain.Conflict
 import it.sveglialuoghi.domain.Proposal
+import it.sveglialuoghi.domain.Repeat
 import it.sveglialuoghi.domain.displayName
 import it.sveglialuoghi.domain.isQuietHours
 import it.sveglialuoghi.ui.appLocale
@@ -24,7 +25,6 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 /** Shows a proposal to the user. */
 interface ProposalNotifier {
@@ -78,6 +78,20 @@ fun dayWordRes(ring: ZonedDateTime, now: ZonedDateTime): Int? {
 }
 
 /**
+ * The body of a proposal: where the user is and when the alarm rings ("today", "tomorrow", or
+ * weekday and date), and for a repeating alarm that it keeps ringing on its days.
+ */
+fun proposalText(context: Context, placeName: String, repeat: Repeat, ring: ZonedDateTime, now: ZonedDateTime): String {
+    val locale = context.appLocale()
+    val day = dayWordRes(ring, now)?.let { context.getString(it) } ?: run {
+        val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM")
+        context.getString(R.string.proposal_on_date, ring.format(DateTimeFormatter.ofPattern(pattern, locale)))
+    }
+    val res = if (repeat == Repeat.Once) R.string.proposal_text_once else R.string.proposal_text_repeat
+    return context.getString(res, placeName, day)
+}
+
+/**
  * Data URI that makes each PendingIntent of a proposal distinct per (alarm, ring, action):
  * PendingIntents compare action, data and component, never extras.
  */
@@ -101,9 +115,7 @@ class AndroidProposalNotifier(context: Context, private val clock: Clock) : Prop
         val c = context
         val name = p.alarm.displayName(c.getString(R.string.alarm_default_name))
         val time = formatTime(c, ring.hour, ring.minute)
-        val day = dayWordRes(ring, now)?.let { c.getString(it) }
-            ?: ring.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(c.appLocale()))
-        val text = c.getString(R.string.proposal_text, p.place.name, day)
+        val text = proposalText(c, p.place.name, p.alarm.repeat, ring, now)
         val conflictLines = p.conflicts.map { conflictLine(it, now) }
         val bigText = (listOf(text) + conflictLines).joinToString("\n")
 
