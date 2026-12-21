@@ -31,7 +31,7 @@ object PlaceModelMigration {
                 repo.updateAll { migrate(it, now, current.proposalsOn) }
             }
         } catch (e: Exception) {
-            Log.e("PlaceModelMigration", "Place model migration failed; will retry", e)
+            Log.e("PlaceModelMigration", "Place model migration failed; old data kept", e)
         }
     }
 
