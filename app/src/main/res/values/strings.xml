@@ -10,7 +10,6 @@
     <string name="repeat_once">Once</string>
     <string name="repeat_daily">Every day</string>
     <string name="repeat_range">%1$s-%2$s</string>
-    <string name="repeat_days">Days</string>
     <string name="repeat_on_demand">On request only</string>
     <string name="menu_places">Places</string>
     <string name="menu_settings">Settings</string>
@@ -75,14 +74,14 @@
     <string name="location_check_running">Checking location for place suggestions</string>
     <string name="channel_proposals">Place suggestions</string>
     <string name="channel_proposals_silent">Quiet place suggestions</string>
-    <string name="proposal_title">You\'re at %1$s</string>
-    <string name="proposal_text">Suggested alarm: %1$s %2$s, %3$s</string>
+    <string name="proposal_title">Turn on %1$s %2$s?</string>
+    <string name="proposal_text">You\'re at %1$s. It rings %2$s, then on its days.</string>
     <string name="conflict_own">%1$s %2$s is already set</string>
     <string name="conflict_system">A Clock alarm is already set for %1$s</string>
     <string name="today">today</string>
     <string name="tomorrow">tomorrow</string>
     <string name="action_dismiss">Skip today</string>
-    <string name="action_arm">Set %1$s %2$s</string>
+    <string name="action_arm">Turn on</string>
     <string name="action_other">Set another</string>
     <string name="conflict_question_own">Turn off %1$s %2$s?</string>
     <string name="conflict_question_system">Turn off the Clock alarm at %1$s?</string>
@@ -133,7 +132,7 @@
     <string name="check_not_in_place">You are %2$d m from %1$s. Suggestions start inside the place\'s radius.</string>
     <string name="check_no_alarm_here">No alarm is linked to %1$s.</string>
     <string name="check_nothing_due">You are at %1$s, but none of its alarms rings in the next %2$d hours.</string>
-    <string name="check_already_done">Nothing new: the alarms of this place are already on or skipped.</string>
+    <string name="check_already_done">Nothing new: the alarms of this place are already on.</string>
     <string name="check_proposed">Suggestions sent: %1$d</string>
     <string name="settings_location_title">Location</string>
     <string name="settings_location_always">Allowed all the time: suggestions work with the app closed.</string>
@@ -141,4 +140,9 @@
     <string name="settings_location_approximate">Approximate only: place suggestions need precise location.</string>
     <string name="settings_location_none">Not allowed: no place suggestions.</string>
     <string name="settings_app_permissions">App permissions</string>
+    <string name="alarm_repeat">Repeat</string>
+    <string name="alarm_more">Alarm options</string>
+    <string name="skip_next">Skip next alarm</string>
+    <string name="cancel_skip">Cancel skip</string>
+    <string name="skipped_ring">Skipped: %1$s %2$s</string>
 </resources>

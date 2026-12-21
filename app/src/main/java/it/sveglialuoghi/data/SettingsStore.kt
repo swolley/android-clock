@@ -21,6 +21,8 @@ data class Settings(
     val checkIntervalHours: Int = 1,
     val defaultSnoozeMinutes: Int = 10,
     val onboardingDone: Boolean = false,
+    /** The one-time [PlaceModelMigration] has run. */
+    val placeModelV2Done: Boolean = false,
 )
 
 /** Only one instance per [fileName] may exist in a process; use [it.sveglialuoghi.ServiceLocator]. */
@@ -44,6 +46,7 @@ class SettingsStore(context: Context, fileName: String = "settings") {
         val CHECK_INTERVAL_HOURS = intPreferencesKey("check_interval_hours")
         val DEFAULT_SNOOZE_MINUTES = intPreferencesKey("default_snooze_minutes")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
+        val PLACE_MODEL_V2_DONE = booleanPreferencesKey("place_model_v2_done")
 
         fun Preferences.toSettings(): Settings {
             val d = Settings()
@@ -53,6 +56,7 @@ class SettingsStore(context: Context, fileName: String = "settings") {
                 checkIntervalHours = this[CHECK_INTERVAL_HOURS] ?: d.checkIntervalHours,
                 defaultSnoozeMinutes = this[DEFAULT_SNOOZE_MINUTES] ?: d.defaultSnoozeMinutes,
                 onboardingDone = this[ONBOARDING_DONE] ?: d.onboardingDone,
+                placeModelV2Done = this[PLACE_MODEL_V2_DONE] ?: d.placeModelV2Done,
             )
         }
 
@@ -62,6 +66,7 @@ class SettingsStore(context: Context, fileName: String = "settings") {
             this[CHECK_INTERVAL_HOURS] = s.checkIntervalHours
             this[DEFAULT_SNOOZE_MINUTES] = s.defaultSnoozeMinutes
             this[ONBOARDING_DONE] = s.onboardingDone
+            this[PLACE_MODEL_V2_DONE] = s.placeModelV2Done
         }
     }
 }

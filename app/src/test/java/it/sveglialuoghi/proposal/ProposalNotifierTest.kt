@@ -67,13 +67,13 @@ class ProposalNotifierTest {
         val n = posted()
         val c = env.context
         val time = formatTime(c, 7, 0)
-        assertEquals(c.getString(R.string.proposal_title, "Casa"), n.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals(c.getString(R.string.proposal_title, "Lavoro", time), n.extras.getString(Notification.EXTRA_TITLE))
         assertEquals(
-            c.getString(R.string.proposal_text, "Lavoro", time, c.getString(R.string.tomorrow)),
+            c.getString(R.string.proposal_text, "Casa", c.getString(R.string.tomorrow)),
             n.extras.getCharSequence(Notification.EXTRA_TEXT).toString(),
         )
         assertEquals(
-            listOf(c.getString(R.string.action_dismiss), c.getString(R.string.action_arm, "Lavoro", time), c.getString(R.string.action_other)),
+            listOf(c.getString(R.string.action_dismiss), c.getString(R.string.action_arm), c.getString(R.string.action_other)),
             n.actions.map { it.title.toString() },
         )
         assertEquals(11L * 3600 * 1000, n.timeoutAfter)

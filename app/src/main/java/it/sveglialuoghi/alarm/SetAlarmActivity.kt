@@ -15,7 +15,6 @@ import it.sveglialuoghi.MainActivity
 import it.sveglialuoghi.domain.Alarm
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.time.ZonedDateTime
 import it.sveglialuoghi.R
 import it.sveglialuoghi.ServiceLocator
 import it.sveglialuoghi.ui.AlarmEditScreen
@@ -59,6 +58,7 @@ class SetAlarmActivity : ComponentActivity() {
                         AlarmEditScreen(
                             initial = initial,
                             places = state?.places.orEmpty(),
+                            proposalsOn = state?.settings?.proposalsOn == true,
                             onSave = { edited ->
                                 viewModel.save(null, edited) {
                                     toast(edited.hour, edited.minute)
@@ -78,10 +78,8 @@ class SetAlarmActivity : ComponentActivity() {
         val app = applicationContext
         ServiceLocator.appScope().launch {
             val ok = try {
-                val now = ZonedDateTime.now(ServiceLocator.clock())
-                val proposalsOn = ServiceLocator.settings(app).current().proposalsOn
                 val snooze = ServiceLocator.settings(app).current().defaultSnoozeMinutes
-                ServiceLocator.repository(app).upsert(alarmToSave(null, alarm.copy(snoozeMinutes = snooze), now, proposalsOn))
+                ServiceLocator.repository(app).upsert(alarmToSave(null, alarm.copy(snoozeMinutes = snooze)))
                 ServiceLocator.scheduler(app).rescheduleAll()
                 true
             } catch (e: Exception) {

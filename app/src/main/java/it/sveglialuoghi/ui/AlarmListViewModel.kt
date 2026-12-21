@@ -11,7 +11,7 @@ import it.sveglialuoghi.domain.Alarm
 import it.sveglialuoghi.domain.Place
 import it.sveglialuoghi.domain.Repeat
 import it.sveglialuoghi.domain.nextRing
-import it.sveglialuoghi.domain.scheduledRings
+import it.sveglialuoghi.domain.canSkipNext
 import it.sveglialuoghi.location.GeofenceRegistrar
 import it.sveglialuoghi.location.CheckOutcome
 import it.sveglialuoghi.location.ProposalCheck
@@ -31,56 +31,38 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.ZonedDateTime
 
-/** Whether the alarm rings only when armed (place alarm with proposals on, or on demand). */
-private fun usesArmedRing(alarm: Alarm, proposalsOn: Boolean) =
-    (alarm.placeId != null && proposalsOn) || alarm.repeat == Repeat.OnDemand
+/** The alarm after its switch is flipped. A pending skip is always cleared. */
+fun toggleAlarm(alarm: Alarm, on: Boolean): Alarm = alarm.copy(enabled = on, armedRing = null, skippedRing = null)
+
+/** State of the switch on the list: `enabled`, for every alarm. */
+fun isAlarmOn(alarm: Alarm): Boolean = alarm.enabled
 
 /**
- * The alarm after its switch is flipped. Armed-type alarms arm their next scheduled ring (within
- * 8 days) or clear it; the others set `enabled`, and switching off also drops a pending armed
- * ring (left from when proposals were on). A pending skip is always cleared.
+ * "Skip next alarm": the alarm's next ring is skipped, the ones after it ring as usual. Only for
+ * an enabled repeating alarm; any other is returned unchanged.
  */
-fun toggleAlarm(alarm: Alarm, on: Boolean, now: ZonedDateTime, proposalsOn: Boolean): Alarm =
-    if (usesArmedRing(alarm, proposalsOn)) {
-        alarm.copy(armedRing = if (on) firstRingWithinWeek(alarm, now) else null, skippedRing = null)
-    } else {
-        alarm.copy(enabled = on, armedRing = if (on) alarm.armedRing else null, skippedRing = null)
-    }
-
-private fun firstRingWithinWeek(alarm: Alarm, now: ZonedDateTime) =
-    scheduledRings(alarm, now, now.plusDays(8)).firstOrNull()?.toInstant()
-
-/** State of the switch on the list. */
-fun isAlarmOn(alarm: Alarm, now: ZonedDateTime, proposalsOn: Boolean): Boolean {
-    val armed = alarm.armedRing?.isAfter(now.toInstant()) == true
-    return if (usesArmedRing(alarm, proposalsOn)) armed else alarm.enabled || armed
+fun skipNextRing(alarm: Alarm, now: ZonedDateTime): Alarm {
+    if (!alarm.canSkipNext()) return alarm
+    val ring = nextRing(alarm, now) ?: return alarm
+    return alarm.copy(skippedRing = ring.toInstant())
 }
+
+/** "Cancel skip": the skipped ring rings again. */
+fun withoutSkip(alarm: Alarm): Alarm = alarm.copy(skippedRing = null)
 
 /**
- * The alarm to store when [edited] is saved over [original] (null for a new alarm). An alarm
- * armed for a future ring that still uses armed rings is re-armed at its new time (a past armed
- * ring is not); one that no longer does becomes a normal alarm, on if its switch was on.
+ * The alarm to store when [edited] is saved over [original] (null for a new alarm). As in the
+ * native clock a new or edited alarm is switched on, except an edited alarm linked to a place,
+ * which keeps its switch: an alarm for another place must not start ringing because it was
+ * edited. A pending skip is cleared: the edited alarm rings as now set.
  */
-fun alarmToSave(original: Alarm?, edited: Alarm, now: ZonedDateTime, proposalsOn: Boolean): Alarm {
-    val base = edited.copy(skippedRing = null)
-    if (usesArmedRing(base, proposalsOn)) {
-        val rearm = original?.armedRing?.isAfter(now.toInstant()) == true
-        return base.copy(enabled = true, armedRing = if (rearm) firstRingWithinWeek(base, now) else null)
-    }
-    val switchWasOn = original == null || !usesArmedRing(original, proposalsOn) || isAlarmOn(original, now, proposalsOn)
-    return base.copy(enabled = switchWasOn, armedRing = null)
+fun alarmToSave(original: Alarm?, edited: Alarm): Alarm {
+    val on = original == null || original.enabled || edited.placeId == null
+    return edited.copy(enabled = on, armedRing = null, skippedRing = null)
 }
 
-/**
- * The alarm once its place is deleted. A place alarm with proposals on showed its armed ring on
- * the switch, not `enabled`: as a normal alarm it stays on only if that switch was on, as when it
- * is moved to no place in the edit screen.
- */
-fun unlinkedFromPlace(alarm: Alarm, now: ZonedDateTime, proposalsOn: Boolean): Alarm {
-    val unlinked = alarm.copy(placeId = null)
-    if (!usesArmedRing(alarm, proposalsOn) || usesArmedRing(unlinked, proposalsOn)) return unlinked
-    return unlinked.copy(enabled = isAlarmOn(alarm, now, proposalsOn), armedRing = null)
-}
+/** The alarm once its place is deleted: it stays a normal alarm, its switch unchanged. */
+fun unlinkedFromPlace(alarm: Alarm): Alarm = alarm.copy(placeId = null)
 
 data class ListState(
     val alarms: List<Alarm>,
@@ -89,7 +71,7 @@ data class ListState(
     val now: ZonedDateTime,
 ) {
     val nextRing: ZonedDateTime? get() =
-        alarms.mapNotNull { nextRing(it, now, settings.proposalsOn) }.minOrNull()
+        alarms.mapNotNull { nextRing(it, now) }.minOrNull()
 }
 
 class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
@@ -117,10 +99,22 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
     private fun launchChange(block: suspend () -> Unit): Job = ServiceLocator.appScope().launch { block() }
 
     /** Switching off also cancels a pending snooze: an alarm that is off must not ring. */
-    fun toggle(alarm: Alarm, on: Boolean, proposalsOn: Boolean) = launchChange {
-        val now = ZonedDateTime.now(ServiceLocator.clock())
-        repo.update(alarm.id) { toggleAlarm(it, on, now, proposalsOn) }
+    fun toggle(alarm: Alarm, on: Boolean) = launchChange {
+        repo.update(alarm.id) { toggleAlarm(it, on) }
         if (!on) scheduler().cancelSnooze(alarm.id)
+        scheduler().rescheduleAll()
+    }
+
+    /** "Skip next alarm" on a card. */
+    fun skipNext(alarm: Alarm) = launchChange {
+        val now = ZonedDateTime.now(ServiceLocator.clock())
+        repo.update(alarm.id) { skipNextRing(it, now) }
+        scheduler().rescheduleAll()
+    }
+
+    /** "Cancel skip" on a card. */
+    fun cancelSkip(alarm: Alarm) = launchChange {
+        repo.update(alarm.id) { withoutSkip(it) }
         scheduler().rescheduleAll()
     }
 
@@ -143,8 +137,7 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
     /** Saving an edit cancels a pending snooze of the alarm: the edited alarm rings as now set. */
     fun save(original: Alarm?, edited: Alarm, onDone: () -> Unit = {}) = viewModelScope.launch {
         launchChange {
-            val proposalsOn = settingsStore.current().proposalsOn
-            repo.upsert(alarmToSave(original, edited, ZonedDateTime.now(ServiceLocator.clock()), proposalsOn))
+            repo.upsert(alarmToSave(original, edited))
             if (original != null && original.id != 0L) scheduler().cancelSnooze(original.id)
             scheduler().rescheduleAll()
         }.join()
@@ -200,8 +193,8 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
 private const val GEOFENCE_SYNC_TIMEOUT_MILLIS = 10_000L
 
 /**
- * Applies the "Place suggestions" switch: the alarms are rescheduled at once (place alarms ring
- * differently with proposals on), then the geofences, which may wait on Play services, with a
+ * Applies the "Place suggestions" switch: the alarms are rescheduled at once (the switch does not
+ * change how alarms ring, but a reschedule is cheap and keeps the order), then the geofences, which may wait on Play services, with a
  * time limit, then the periodic check. Same order as after a reboot.
  */
 internal suspend fun applyProposalsSwitch(

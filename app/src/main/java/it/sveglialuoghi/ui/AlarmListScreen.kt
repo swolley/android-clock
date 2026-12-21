@@ -2,6 +2,7 @@ package it.sveglialuoghi.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -57,7 +58,10 @@ import it.sveglialuoghi.R
 import it.sveglialuoghi.location.CheckOutcome
 import it.sveglialuoghi.domain.Alarm
 import it.sveglialuoghi.domain.Place
+import it.sveglialuoghi.domain.canSkipNext
 import it.sveglialuoghi.domain.displayName
+import it.sveglialuoghi.domain.pendingSkip
+import java.time.ZonedDateTime
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -166,8 +170,12 @@ fun AlarmListScreen(
                     AlarmCard(
                         alarm = alarm,
                         place = s.places.firstOrNull { it.id == alarm.placeId },
-                        on = isAlarmOn(alarm, s.now, s.settings.proposalsOn),
-                        onToggle = { viewModel.toggle(alarm, it, s.settings.proposalsOn) },
+                        on = isAlarmOn(alarm),
+                        skipped = alarm.pendingSkip(s.now)?.takeIf { alarm.enabled }?.atZone(s.now.zone),
+                        canSkip = alarm.canSkipNext(),
+                        onToggle = { viewModel.toggle(alarm, it) },
+                        onSkipNext = { viewModel.skipNext(alarm) },
+                        onCancelSkip = { viewModel.cancelSkip(alarm) },
                         onClick = { onEdit(alarm.id) },
                     )
                 }
@@ -205,9 +213,24 @@ private fun NextAlarmHeader(s: ListState) {
     )
 }
 
+/**
+ * One alarm. [skipped] is its skipped next ring, if any: the card says so and offers "Cancel
+ * skip"; otherwise, with [canSkip], its menu offers "Skip next alarm".
+ */
 @Composable
-private fun AlarmCard(alarm: Alarm, place: Place?, on: Boolean, onToggle: (Boolean) -> Unit, onClick: () -> Unit) {
+private fun AlarmCard(
+    alarm: Alarm,
+    place: Place?,
+    on: Boolean,
+    skipped: ZonedDateTime?,
+    canSkip: Boolean,
+    onToggle: (Boolean) -> Unit,
+    onSkipNext: () -> Unit,
+    onCancelSkip: () -> Unit,
+    onClick: () -> Unit,
+) {
     val context = LocalContext.current
+    var menuOpen by remember { mutableStateOf(false) }
     val alpha = if (on) 1f else 0.6f
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -232,6 +255,38 @@ private fun AlarmCard(alarm: Alarm, place: Place?, on: Boolean, onToggle: (Boole
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(place.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                if (skipped != null) {
+                    Text(
+                        stringResource(
+                            R.string.skipped_ring,
+                            dayShortName(context, skipped.dayOfWeek),
+                            formatTime(context, skipped.hour, skipped.minute),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+            if (skipped != null || canSkip) {
+                Box {
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.alarm_more))
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        if (skipped != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.cancel_skip)) },
+                                onClick = { menuOpen = false; onCancelSkip() },
+                            )
+                        } else {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.skip_next)) },
+                                onClick = { menuOpen = false; onSkipNext() },
+                            )
+                        }
                     }
                 }
             }

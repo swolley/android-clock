@@ -21,7 +21,7 @@ class ProposalsTest {
 
     private fun alarm(
         id: Long = 1,
-        enabled: Boolean = true,
+        enabled: Boolean = false,
         skippedRing: Instant? = null,
         hour: Int = 8,
         minute: Int = 0,
@@ -41,7 +41,8 @@ class ProposalsTest {
         point: GeoPoint = this.point,
         already: Set<ProposalKey> = emptySet(),
         system: SystemAlarm? = null,
-    ) = computeProposals(now, point, alarms, places, already, 12, system)
+        includeSkipped: Boolean = false,
+    ) = computeProposals(now, point, alarms, places, already, 12, system, includeSkipped)
 
     @Test
     fun proposes_tomorrow_morning_in_the_evening() {
@@ -72,8 +73,8 @@ class ProposalsTest {
     }
 
     @Test
-    fun on_demand_proposed_every_day() {
-        val a = alarm(repeat = Repeat.OnDemand)
+    fun off_alarm_proposed_every_evening_until_turned_on() {
+        val a = alarm()
         for (day in 18..22) {
             val r = propose(at("2026-12-${day}T20:00"), listOf(a))
             assertEquals(1, r.size)
@@ -82,10 +83,21 @@ class ProposalsTest {
     }
 
     @Test
-    fun not_proposed_when_already_armed() {
-        val ring = at("2026-12-19T08:00")
-        val a = alarm(armedRing = ring.toInstant())
-        assertTrue(propose(at("2026-12-18T20:00"), listOf(a)).isEmpty())
+    fun not_proposed_when_already_enabled() {
+        // Already on: it rings by itself, nothing to confirm every evening.
+        assertTrue(propose(at("2026-12-18T20:00"), listOf(alarm(enabled = true))).isEmpty())
+    }
+
+    @Test
+    fun armed_ring_left_by_older_version_does_not_block_proposal() {
+        val a = alarm(armedRing = at("2026-12-19T08:00").toInstant())
+        assertEquals(1, propose(at("2026-12-18T20:00"), listOf(a)).size)
+    }
+
+    @Test
+    fun only_the_next_ring_is_proposed() {
+        val r = computeProposals(at("2026-12-18T20:00"), point, listOf(alarm()), listOf(home), emptySet(), 48, null)
+        assertEquals(listOf(at("2026-12-19T08:00")), r.map { it.ring })
     }
 
     @Test
@@ -116,7 +128,7 @@ class ProposalsTest {
     @Test
     fun conflict_with_own_alarm_within_3h() {
         val place = alarm(id = 1, hour = 7, minute = 30)
-        val other = alarm(id = 2, hour = 7, minute = 0, placeId = null)
+        val other = alarm(id = 2, hour = 7, minute = 0, placeId = null, enabled = true)
         val r = propose(at("2026-12-18T20:00"), listOf(place, other))
         assertEquals(1, r.size)
         val c = r[0].conflicts
@@ -127,10 +139,46 @@ class ProposalsTest {
     @Test
     fun no_conflict_with_own_alarm_beyond_3h() {
         val place = alarm(id = 1, hour = 11, minute = 0)
-        val other = alarm(id = 2, hour = 7, minute = 0, placeId = null)
+        val other = alarm(id = 2, hour = 7, minute = 0, placeId = null, enabled = true)
         val r = propose(at("2026-12-18T23:30"), listOf(place, other))
         assertEquals(1, r.size)
         assertTrue(r[0].conflicts.isEmpty())
+    }
+
+    @Test
+    fun conflict_with_other_place_alarm_within_lead() {
+        // At the girlfriend's: her alarm at 10:00 is proposed, home's 07:00 is on.
+        val gf = alarm(id = 1, hour = 10, placeId = 2)
+        val homeAlarm = alarm(id = 2, hour = 7, placeId = 1, enabled = true)
+        val r = propose(at("2026-12-19T00:30"), listOf(gf, homeAlarm), places = listOf(Place(2, "Lei", 45.0, 9.0, 300), home.copy(lat = 46.0)))
+        assertEquals(1, r.size)
+        assertEquals(listOf<Conflict>(Conflict.OwnAlarm(homeAlarm, at("2026-12-19T07:00"))), r[0].conflicts)
+    }
+
+    @Test
+    fun conflict_with_other_place_alarm_even_far_from_the_proposed_ring() {
+        // 5 hours apart: beyond the 3 h rule, but within the lead and at another place.
+        val gf = alarm(id = 1, hour = 12, placeId = 2)
+        val homeAlarm = alarm(id = 2, hour = 7, placeId = 1, enabled = true)
+        val r = propose(at("2026-12-19T00:30"), listOf(gf, homeAlarm), places = listOf(Place(2, "Lei", 45.0, 9.0, 300)))
+        assertEquals(listOf(Conflict.OwnAlarm(homeAlarm, at("2026-12-19T07:00"))), r.single().conflicts)
+    }
+
+    @Test
+    fun no_conflict_with_other_place_alarm_beyond_lead_or_off() {
+        val gf = alarm(id = 1, hour = 8, placeId = 2)
+        val homeLater = alarm(id = 2, hour = 12, placeId = 1, enabled = true, repeat = Repeat.Days(setOf(DayOfWeek.MONDAY)))
+        val homeOff = alarm(id = 3, hour = 7, placeId = 1, enabled = false)
+        val r = propose(at("2026-12-18T20:00"), listOf(gf, homeLater, homeOff), places = listOf(Place(2, "Lei", 45.0, 9.0, 300)))
+        assertTrue(r.single().conflicts.isEmpty())
+    }
+
+    @Test
+    fun same_place_alarm_conflicts_only_within_3h() {
+        val a = alarm(id = 1, hour = 12)
+        val sameFar = alarm(id = 2, hour = 7, enabled = true)
+        val r = propose(at("2026-12-19T00:30"), listOf(a, sameFar))
+        assertTrue(r.single().conflicts.isEmpty())
     }
 
     @Test
@@ -154,6 +202,12 @@ class ProposalsTest {
     fun skipped_ring_not_proposed() {
         val a = alarm(skippedRing = at("2026-12-19T08:00").toInstant())
         assertTrue(propose(at("2026-12-18T20:00"), listOf(a)).isEmpty())
+    }
+
+    @Test
+    fun manual_check_can_propose_a_skipped_ring_again() {
+        val a = alarm(skippedRing = at("2026-12-19T08:00").toInstant())
+        assertEquals(1, propose(at("2026-12-18T20:00"), listOf(a), includeSkipped = true).size)
     }
 
     @Test

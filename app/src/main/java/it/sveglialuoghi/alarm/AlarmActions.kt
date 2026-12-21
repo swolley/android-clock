@@ -13,17 +13,16 @@ object AlarmActions {
 
     /**
      * Updates the alarm after its regular [ring] fired (not a snoozed ring), then reschedules
-     * everything. A `Once` alarm acting as a normal alarm switches itself off; a place alarm
-     * with proposals on only consumes its armed ring.
+     * everything. A `Once` alarm switches itself off, linked to a place or not; a repeating one
+     * stays on. A skip that is not after both now and [ring] has passed, and is cleared.
      */
     suspend fun onRang(context: Context, alarmId: Long, ring: Instant) {
         val repo = ServiceLocator.repository(context)
         val scheduler = ServiceLocator.scheduler(context)
-        val proposalsOn = ServiceLocator.settings(context).current().proposalsOn
-        val now = scheduler.clock.instant()
+        val passed = maxOf(scheduler.clock.instant(), ring)
         // A deleted alarm (null) has nothing to update; the others are still rescheduled.
         repo.update(alarmId) { alarm ->
-            alarm.afterRing(ring, proposalsOn).copy(skippedRing = alarm.skippedRing?.takeIf { it.isAfter(now) })
+            alarm.afterRing().copy(skippedRing = alarm.skippedRing?.takeIf { it.isAfter(passed) })
         }
         scheduler.rescheduleAll()
     }

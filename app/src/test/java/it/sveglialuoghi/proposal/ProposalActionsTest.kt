@@ -30,22 +30,52 @@ class ProposalActionsTest {
     @After
     fun tearDown() = env.close()
 
-    /** Proposals on, a place, and a daily 18:00 alarm linked to it. Today's 18:00 is the proposed ring. */
-    private suspend fun placeAlarm(): Pair<Long, Place> {
+    /**
+     * Proposals on, a place, and a daily 18:00 alarm linked to it, off unless [enabled]. Today's
+     * 18:00 is the proposed ring.
+     */
+    private suspend fun placeAlarm(enabled: Boolean = false): Pair<Long, Place> {
         env.settings.update { it.copy(proposalsOn = true) }
         val place = Place(0, "Casa", 45.46, 9.19, 300).let { it.copy(id = env.repo.upsertPlace(it)) }
-        return env.repo.upsert(env.alarm(18, 0, Repeat.Daily).copy(placeId = place.id)) to place
+        return env.repo.upsert(env.alarm(18, 0, Repeat.Daily).copy(placeId = place.id, enabled = enabled)) to place
     }
 
     private val todayAt18 get() = env.now.withHour(18)
 
     @Test
-    fun arm_sets_armed_ring_and_schedules() = runTest {
+    fun arm_turns_alarm_on_for_good_and_schedules() = runTest {
+        val (id, place) = placeAlarm()
+        env.repo.update(id) { it.copy(skippedRing = env.now.plusDays(1).withHour(18).toInstant()) }
+        val ring = todayAt18.toInstant()
+        assertTrue(ProposalActions.arm(env.context, id, place.id, ring))
+        val after = env.repo.get(id)!!
+        assertTrue(after.enabled)
+        assertNull(after.armedRing)
+        assertNull(after.skippedRing)
+        assertEquals(ring.toEpochMilli(), env.alarmManager.nextAlarmClock.triggerTime)
+    }
+
+    @Test
+    fun accepted_alarm_still_on_after_it_rang_and_rings_next_day() = runTest {
         val (id, place) = placeAlarm()
         val ring = todayAt18.toInstant()
         assertTrue(ProposalActions.arm(env.context, id, place.id, ring))
-        assertEquals(ring, env.repo.get(id)!!.armedRing)
+        it.sveglialuoghi.alarm.AlarmActions.onRang(env.context, id, ring)
+        assertTrue(env.repo.get(id)!!.enabled)
+        // Nothing to confirm again: tomorrow's ring is scheduled by itself. (The fixed clock is
+        // still before today's ring, so the next ring is computed from now.)
         assertEquals(ring.toEpochMilli(), env.alarmManager.nextAlarmClock.triggerTime)
+        assertEquals(
+            listOf(ring.toEpochMilli(), env.now.plusDays(1).withHour(18).toInstant().toEpochMilli()),
+            it.sveglialuoghi.alarm.RingCache(env.context).read().filter { it.alarmId == id }.map { it.ringMillis }.take(2),
+        )
+    }
+
+    @Test
+    fun arm_already_enabled_returns_false() = runTest {
+        val (id, place) = placeAlarm(enabled = true)
+        assertFalse(ProposalActions.arm(env.context, id, place.id, todayAt18.toInstant()))
+        assertTrue(env.repo.get(id)!!.enabled)
     }
 
     @Test
@@ -55,9 +85,9 @@ class ProposalActionsTest {
         // As when the receiver's time limit cancels the work right after the database update.
         val job = launch(Dispatchers.IO) { ProposalActions.arm(env.context, id, place.id, ring) }
         val deadline = System.currentTimeMillis() + 10_000
-        while (env.repo.get(id)!!.armedRing == null && System.currentTimeMillis() < deadline) Thread.sleep(1)
+        while (!env.repo.get(id)!!.enabled && System.currentTimeMillis() < deadline) Thread.sleep(1)
         job.cancelAndJoin()
-        assertEquals(ring, env.repo.get(id)!!.armedRing)
+        assertTrue(env.repo.get(id)!!.enabled)
         assertEquals(ring.toEpochMilli(), env.alarmManager.nextAlarmClock?.triggerTime)
     }
 
@@ -73,12 +103,12 @@ class ProposalActionsTest {
     fun arm_stale_time_changed_returns_false() = runTest {
         env.settings.update { it.copy(proposalsOn = true) }
         val placeId = env.repo.upsertPlace(Place(0, "Casa", 45.46, 9.19, 300))
-        val id = env.repo.upsert(env.alarm(7, 0, Repeat.Daily).copy(placeId = placeId))
+        val id = env.repo.upsert(env.alarm(7, 0, Repeat.Daily).copy(placeId = placeId, enabled = false))
         val proposed = env.now.plusDays(1).withHour(7).toInstant()
         // Edited from 07:00 to 08:00 after the proposal was shown.
         env.repo.update(id) { it.copy(hour = 8) }
         assertFalse(ProposalActions.arm(env.context, id, placeId, proposed))
-        assertNull(env.repo.get(id)!!.armedRing)
+        assertFalse(env.repo.get(id)!!.enabled)
         assertNull(env.alarmManager.nextAlarmClock)
     }
 
@@ -86,16 +116,27 @@ class ProposalActionsTest {
     fun arm_past_ring_returns_false() = runTest {
         val (id, place) = placeAlarm()
         assertFalse(ProposalActions.arm(env.context, id, place.id, env.now.withHour(9).toInstant().minusSeconds(3600 * 24)))
-        assertNull(env.repo.get(id)!!.armedRing)
+        assertFalse(env.repo.get(id)!!.enabled)
     }
 
     @Test
-    fun dismiss_marks_ring_as_proposed() = runTest {
+    fun dismiss_marks_ring_as_proposed_and_skipped_without_enabling() = runTest {
         val (id, _) = placeAlarm()
         val ring = todayAt18.toInstant()
         ProposalActions.dismiss(env.context, id, ring)
         assertTrue(ProposalKey(id, ring) in env.repo.proposedKeys())
-        assertNull(env.repo.get(id)!!.armedRing)
+        val after = env.repo.get(id)!!
+        assertEquals(ring, after.skippedRing)
+        assertFalse(after.enabled)
+        assertNull(env.alarmManager.nextAlarmClock)
+    }
+
+    @Test
+    fun stale_dismiss_does_not_skip_an_alarm_turned_on_meanwhile() = runTest {
+        val (id, _) = placeAlarm(enabled = true)
+        val ring = todayAt18.toInstant()
+        ProposalActions.dismiss(env.context, id, ring)
+        assertNull(env.repo.get(id)!!.skippedRing)
     }
 
     @Test
@@ -119,15 +160,22 @@ class ProposalActionsTest {
     }
 
     @Test
-    fun disableOther_armed_clears_armed_ring() = runTest {
-        val (other, _) = placeAlarm()
+    fun disableOther_place_alarm_turns_it_off_for_good() = runTest {
+        val (other, _) = placeAlarm(enabled = true)
         val ring = todayAt18
-        env.repo.update(other) { it.copy(armedRing = ring.toInstant()) }
         assertTrue(ProposalActions.disableOther(env.context, Conflict.OwnAlarm(env.repo.get(other)!!, ring)))
         val after = env.repo.get(other)!!
-        assertNull(after.armedRing)
+        assertFalse(after.enabled)
         assertNull(after.skippedRing)
         assertNull(env.alarmManager.nextAlarmClock)
+    }
+
+    @Test
+    fun disableOther_place_once_alarm_turns_it_off() = runTest {
+        val (other, _) = placeAlarm(enabled = true)
+        env.repo.update(other) { it.copy(repeat = Repeat.Once) }
+        assertTrue(ProposalActions.disableOther(env.context, Conflict.OwnAlarm(env.repo.get(other)!!, todayAt18)))
+        assertFalse(env.repo.get(other)!!.enabled)
     }
 
     @Test
@@ -162,7 +210,7 @@ class ProposalActionsTest {
         ProposalActionReceiver.handle(env.context, ProposalActionReceiver.intent(env.context, ProposalActionReceiver.ACTION_ARM, id, place.id, ring.toInstant()))
 
         assertTrue(shadowOf(nm).allNotifications.isEmpty())
-        assertEquals(ring.toInstant(), env.repo.get(id)!!.armedRing)
+        assertTrue(env.repo.get(id)!!.enabled)
     }
 
     @Test
@@ -171,7 +219,7 @@ class ProposalActionsTest {
         val office = env.repo.upsertPlace(Place(0, "Ufficio", 45.0, 9.0, 300))
         env.repo.update(id) { it.copy(placeId = office) }
         assertFalse(ProposalActions.arm(env.context, id, place.id, todayAt18.toInstant()))
-        assertNull(env.repo.get(id)!!.armedRing)
+        assertFalse(env.repo.get(id)!!.enabled)
         assertNull(env.alarmManager.nextAlarmClock)
     }
 
@@ -180,7 +228,7 @@ class ProposalActionsTest {
         val (id, place) = placeAlarm()
         env.repo.update(id) { it.copy(placeId = null, enabled = false) }
         assertFalse(ProposalActions.arm(env.context, id, place.id, todayAt18.toInstant()))
-        assertNull(env.repo.get(id)!!.armedRing)
+        assertFalse(env.repo.get(id)!!.enabled)
         assertNull(env.alarmManager.nextAlarmClock)
     }
 
@@ -189,7 +237,7 @@ class ProposalActionsTest {
         val (id, place) = placeAlarm()
         env.settings.update { it.copy(proposalsOn = false) }
         assertFalse(ProposalActions.arm(env.context, id, place.id, todayAt18.toInstant()))
-        assertNull(env.repo.get(id)!!.armedRing)
+        assertFalse(env.repo.get(id)!!.enabled)
     }
 
     @Test
@@ -217,10 +265,11 @@ class ProposalActionsTest {
     }
 
     @Test
-    fun disableOther_place_alarm_with_proposals_on_not_armed_does_nothing() = runTest {
+    fun disableOther_place_alarm_already_off_does_nothing() = runTest {
         val (other, _) = placeAlarm()
         assertFalse(ProposalActions.disableOther(env.context, Conflict.OwnAlarm(env.repo.get(other)!!, todayAt18)))
         assertNull(env.repo.get(other)!!.skippedRing)
+        assertFalse(env.repo.get(other)!!.enabled)
     }
 
     @Test

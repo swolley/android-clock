@@ -9,7 +9,7 @@ private val WEEKDAYS = setOf(
     DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY,
 )
 
-/** Rings produced by the alarm's days in (from, until], ignoring enabled, armedRing, skippedRing. */
+/** Rings produced by the alarm's days in (from, until], ignoring enabled and skippedRing. */
 fun scheduledRings(alarm: Alarm, from: ZonedDateTime, until: ZonedDateTime): List<ZonedDateTime> {
     val zone = from.zone
     val time = LocalTime.of(alarm.hour, alarm.minute)
@@ -32,29 +32,41 @@ fun scheduledRings(alarm: Alarm, from: ZonedDateTime, until: ZonedDateTime): Lis
     return if (alarm.repeat == Repeat.Once) rings.take(1) else rings
 }
 
-/** The next time the alarm will actually ring, or null. */
-fun nextRing(alarm: Alarm, now: ZonedDateTime, proposalsOn: Boolean): ZonedDateTime? {
-    val candidates = mutableListOf<ZonedDateTime>()
-    alarm.armedRing?.let { armed ->
-        if (armed.isAfter(now.toInstant())) candidates += armed.atZone(now.zone)
-    }
-    val onlyArmed = (alarm.placeId != null && proposalsOn) || alarm.repeat == Repeat.OnDemand
-    if (!onlyArmed && alarm.enabled) {
-        scheduledRings(alarm, now, now.plusDays(15))
-            .firstOrNull { it.toInstant() != alarm.skippedRing }
-            ?.let { candidates += it }
-    }
-    return candidates.minOrNull()
+/**
+ * The next time the alarm will actually ring, or null: its first scheduled ring after [now] that
+ * is not [Alarm.skippedRing], if it is enabled. A skipped ring in the past matches nothing.
+ */
+fun nextRing(alarm: Alarm, now: ZonedDateTime): ZonedDateTime? {
+    if (!alarm.enabled) return null
+    return scheduledRings(alarm, now, now.plusDays(15)).firstOrNull { it.toInstant() != alarm.skippedRing }
 }
 
+/** The alarm as it is once its regular ring has rung: a `Once` alarm switches itself off. */
+fun Alarm.afterRing(): Alarm = copy(enabled = enabled && repeat != Repeat.Once)
+
+/** Whether "Skip next alarm" applies: an enabled repeating alarm. */
+fun Alarm.canSkipNext(): Boolean = enabled && repeat != Repeat.Once
+
+/** The skip still waiting to take effect, if any: a skipped ring after [now]. */
+fun Alarm.pendingSkip(now: ZonedDateTime): Instant? = skippedRing?.takeIf { it.isAfter(now.toInstant()) }
+
+private val ALL_DAYS: Set<DayOfWeek> = DayOfWeek.entries.toSet()
+
 /**
- * The alarm as it is once its regular [ring] has rung: the armed ring is consumed, and a `Once`
- * alarm acting as a normal alarm switches itself off.
+ * The repeat for the selected day chips, as the native clock: none is `Once`, all seven
+ * `Daily`, Monday to Friday `Weekdays`, any other set `Days`.
  */
-fun Alarm.afterRing(ring: Instant, proposalsOn: Boolean): Alarm {
-    val actsAsNormal = placeId == null || !proposalsOn
-    return copy(
-        armedRing = armedRing.takeUnless { it == ring },
-        enabled = enabled && !(repeat == Repeat.Once && actsAsNormal),
-    )
+fun repeatForDays(days: Set<DayOfWeek>): Repeat = when (days) {
+    emptySet<DayOfWeek>() -> Repeat.Once
+    ALL_DAYS -> Repeat.Daily
+    WEEKDAYS -> Repeat.Weekdays
+    else -> Repeat.Days(days)
+}
+
+/** The day chips selected for [repeat]; the inverse of [repeatForDays]. */
+fun daysOf(repeat: Repeat): Set<DayOfWeek> = when (repeat) {
+    Repeat.Once -> emptySet()
+    Repeat.Daily, Repeat.OnDemand -> ALL_DAYS
+    Repeat.Weekdays -> WEEKDAYS
+    is Repeat.Days -> repeat.days
 }

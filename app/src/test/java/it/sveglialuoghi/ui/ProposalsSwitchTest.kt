@@ -10,7 +10,6 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,8 +30,8 @@ class ProposalsSwitchTest {
     fun alarms_are_rescheduled_before_geofences_and_a_stuck_sync_does_not_block() = runTest {
         val place = env.repo.upsertPlace(Place(0, "Office", 45.0, 9.0, 300))
         env.repo.upsert(env.alarm(7, 0, Repeat.Daily).copy(placeId = place))
-        env.scheduler().rescheduleAll()
-        assertEquals(1, env.shadowAlarmManager.scheduledAlarms.size)
+        // Not scheduled yet: the switch must schedule it, before the geofence sync.
+        assertEquals(0, env.shadowAlarmManager.scheduledAlarms.size)
 
         var scheduledWhenSyncStarted = -1
         // Play services never answers.
@@ -41,9 +40,9 @@ class ProposalsSwitchTest {
             awaitCancellation()
         }
 
-        // With proposals on, the unarmed place alarm no longer rings: done before the geofence sync.
-        assertEquals(0, scheduledWhenSyncStarted)
-        assertNull(env.alarmManager.nextAlarmClock)
+        // An enabled place alarm keeps ringing with proposals on, like a normal alarm.
+        assertEquals(1, scheduledWhenSyncStarted)
+        assertEquals(env.now.plusDays(1).withHour(7).toInstant().toEpochMilli(), env.alarmManager.nextAlarmClock.triggerTime)
         assertTrue(env.settings.current().proposalsOn)
         val periodic = WorkManager.getInstance(env.context).getWorkInfosForUniqueWork(ProposalChecks.PERIODIC_WORK).get()
         assertTrue(periodic.any { !it.state.isFinished })

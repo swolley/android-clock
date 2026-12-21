@@ -7,6 +7,7 @@ import android.content.Intent
 import android.util.Log
 import androidx.annotation.VisibleForTesting
 import it.sveglialuoghi.ServiceLocator
+import it.sveglialuoghi.data.PlaceModelMigration
 import it.sveglialuoghi.location.GeofenceRegistrar
 import it.sveglialuoghi.location.ProposalChecks
 import kotlinx.coroutines.CoroutineScope
@@ -82,6 +83,10 @@ class RescheduleReceiver : BroadcastReceiver() {
             // Snoozes do not depend on Room: registered even if the full reschedule fails.
             if (action in ERASING_ACTIONS) AlarmScheduler.rescheduleCachedSnoozes(context, nowMillis)
             try {
+                // Older data first gets the new meaning of `enabled`, before any ring is applied.
+                PlaceModelMigration.ensure(
+                    ServiceLocator.repository(context), ServiceLocator.settings(context), ServiceLocator.clock().instant(),
+                )
                 AlarmActions.replayPending(context)
                 rescheduler(context)
             } catch (e: Exception) {

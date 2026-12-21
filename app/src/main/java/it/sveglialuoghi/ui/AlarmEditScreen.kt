@@ -59,29 +59,24 @@ import androidx.core.content.IntentCompat
 import it.sveglialuoghi.R
 import it.sveglialuoghi.domain.Alarm
 import it.sveglialuoghi.domain.Place
-import it.sveglialuoghi.domain.Repeat
+import it.sveglialuoghi.domain.daysOf
+import it.sveglialuoghi.domain.repeatForDays
 import java.time.DayOfWeek
-import java.time.LocalDate
 import java.time.format.TextStyle
-
-private enum class RepeatKind { Once, Daily, Weekdays, Days, OnDemand }
 
 val SNOOZE_CHOICES = listOf(5, 10, 15, 20, 30)
 
-private fun Repeat.kind() = when (this) {
-    Repeat.Once -> RepeatKind.Once
-    Repeat.Daily -> RepeatKind.Daily
-    Repeat.Weekdays -> RepeatKind.Weekdays
-    is Repeat.Days -> RepeatKind.Days
-    Repeat.OnDemand -> RepeatKind.OnDemand
-}
-
-/** Edit form. [initial] may be a new alarm (id 0) or a prefilled one; [onSave] gets the edited alarm. */
+/**
+ * Edit form. [initial] may be a new alarm (id 0) or a prefilled one; [onSave] gets the edited
+ * alarm. The repeat is the set of day chips, as in the native clock (none selected: once). The
+ * place is shown only with place suggestions on; when hidden the alarm keeps its place.
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AlarmEditScreen(
     initial: Alarm,
     places: List<Place>,
+    proposalsOn: Boolean,
     onSave: (Alarm) -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -89,10 +84,7 @@ fun AlarmEditScreen(
     var hour by remember { mutableIntStateOf(initial.hour) }
     var minute by remember { mutableIntStateOf(initial.minute) }
     var label by remember { mutableStateOf(initial.label) }
-    var kind by remember { mutableStateOf(initial.repeat.kind()) }
-    var days by remember {
-        mutableStateOf((initial.repeat as? Repeat.Days)?.days ?: setOf(LocalDate.now().dayOfWeek))
-    }
+    var days by remember { mutableStateOf(daysOf(initial.repeat)) }
     var ringtone by remember { mutableStateOf(initial.ringtoneUri) }
     var vibrate by remember { mutableStateOf(initial.vibrate) }
     var gradual by remember { mutableStateOf(initial.gradualVolume) }
@@ -125,13 +117,7 @@ fun AlarmEditScreen(
                     TextButton(enabled = !saving, onClick = {
                         if (saving) return@TextButton
                         saving = true
-                        val repeat = when (kind) {
-                            RepeatKind.Once -> Repeat.Once
-                            RepeatKind.Daily -> Repeat.Daily
-                            RepeatKind.Weekdays -> Repeat.Weekdays
-                            RepeatKind.Days -> Repeat.Days(days)
-                            RepeatKind.OnDemand -> Repeat.OnDemand
-                        }
+                        val repeat = repeatForDays(days)
                         onSave(
                             initial.copy(
                                 hour = hour, minute = minute, label = label.trim(), repeat = repeat,
@@ -159,33 +145,18 @@ fun AlarmEditScreen(
                 label = { Text(stringResource(R.string.alarm_label)) },
                 modifier = Modifier.fillMaxWidth(),
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RepeatKind.entries.forEach { k ->
-                    FilterChip(
-                        selected = kind == k, onClick = { kind = k },
-                        label = {
-                            Text(
-                                when (k) {
-                                    RepeatKind.Once -> stringResource(R.string.repeat_once)
-                                    RepeatKind.Daily -> stringResource(R.string.repeat_daily)
-                                    RepeatKind.Weekdays -> repeatSummary(context, Repeat.Weekdays)
-                                    RepeatKind.Days -> stringResource(R.string.repeat_days)
-                                    RepeatKind.OnDemand -> stringResource(R.string.repeat_on_demand)
-                                },
-                            )
-                        },
-                    )
-                }
-            }
-            if (kind == RepeatKind.Days) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.alarm_repeat), style = MaterialTheme.typography.labelLarge)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     DayOfWeek.entries.forEach { d ->
-                        DayChip(d, selected = d in days) { on ->
-                            // At least one day stays selected.
-                            if (on) days = days + d else if (days.size > 1) days = days - d
-                        }
+                        DayChip(d, selected = d in days) { on -> days = if (on) days + d else days - d }
                     }
                 }
+                Text(
+                    repeatSummary(context, repeatForDays(days)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             RingtoneRow(ringtone) {
                 val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
@@ -210,7 +181,7 @@ fun AlarmEditScreen(
                     )
                 }
             }
-            PlaceDropdown(places, placeId) { placeId = it }
+            if (proposalsOn && places.isNotEmpty()) PlaceDropdown(places, placeId) { placeId = it }
         }
     }
 

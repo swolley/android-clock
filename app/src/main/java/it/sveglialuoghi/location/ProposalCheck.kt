@@ -10,7 +10,7 @@ import it.sveglialuoghi.domain.ProposalKey
 import it.sveglialuoghi.domain.computeProposals
 import it.sveglialuoghi.domain.distanceMeters
 import it.sveglialuoghi.domain.placesAt
-import it.sveglialuoghi.domain.scheduledRings
+import it.sveglialuoghi.domain.proposableRing
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.ZonedDateTime
@@ -26,6 +26,7 @@ sealed interface CheckOutcome {
     data class NotInPlace(val nearest: String, val meters: Int) : CheckOutcome
     data class NoAlarmHere(val place: String) : CheckOutcome
     data class NothingDue(val place: String, val leadHours: Int) : CheckOutcome
+    /** The alarms due at this place are already on. */
     data object AlreadyDone : CheckOutcome
     data class Proposed(val count: Int) : CheckOutcome
 }
@@ -36,9 +37,10 @@ object ProposalCheck {
     internal val lock = Mutex()
 
     /**
-     * Where is the phone, which place alarms are due within the lead, and which of those have not
-     * been proposed yet. [trigger] is a recent geofence fix, used instead of a new one. A [manual]
-     * check ignores what was proposed before, so a dismissed suggestion can be asked for again.
+     * Where is the phone, which place alarms there are off and due within the lead, and which of
+     * those have not been proposed yet. [trigger] is a recent geofence fix, used instead of a new
+     * one. A [manual] check ignores what was proposed or skipped before, so a dismissed
+     * suggestion can be asked for again.
      * With [syncGeofences] the geofences are registered again first (periodic check).
      */
     suspend fun run(
@@ -65,6 +67,7 @@ object ProposalCheck {
             alreadyProposed = if (manual) emptySet() else repo.proposedKeys(),
             leadHours = settings.leadHours,
             systemNextAlarm = ProposalWorker.systemNextAlarm(context, now.zone),
+            includeSkipped = manual,
         )
         val notifier = ServiceLocator.proposalNotifier(context)
         for (p in proposals) {
@@ -83,8 +86,8 @@ object ProposalCheck {
         val placeName = here.joinToString { it.name }
         val linked = alarms.filter { a -> here.any { it.id == a.placeId } }
         if (linked.isEmpty()) return@withLock CheckOutcome.NoAlarmHere(placeName)
-        val until = now.plusHours(settings.leadHours.toLong())
-        if (linked.none { scheduledRings(it, now, until).isNotEmpty() }) {
+        // Due: a ring within the lead that is not skipped. Any due alarm left unproposed is on.
+        if (linked.none { proposableRing(it, now, settings.leadHours, includeSkipped = manual) != null }) {
             return@withLock CheckOutcome.NothingDue(placeName, settings.leadHours)
         }
         CheckOutcome.AlreadyDone

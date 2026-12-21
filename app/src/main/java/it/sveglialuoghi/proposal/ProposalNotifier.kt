@@ -103,7 +103,7 @@ class AndroidProposalNotifier(context: Context, private val clock: Clock) : Prop
         val time = formatTime(c, ring.hour, ring.minute)
         val day = dayWordRes(ring, now)?.let { c.getString(it) }
             ?: ring.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(c.appLocale()))
-        val text = c.getString(R.string.proposal_text, name, time, day)
+        val text = c.getString(R.string.proposal_text, p.place.name, day)
         val conflictLines = p.conflicts.map { conflictLine(it, now) }
         val bigText = (listOf(text) + conflictLines).joinToString("\n")
 
@@ -129,7 +129,7 @@ class AndroidProposalNotifier(context: Context, private val clock: Clock) : Prop
 
         val notification = NotificationCompat.Builder(c, if (isQuietHours(now.toLocalTime())) PROPOSALS_SILENT_CHANNEL else PROPOSALS_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_alarm)
-            .setContentTitle(c.getString(R.string.proposal_title, p.place.name))
+            .setContentTitle(c.getString(R.string.proposal_title, name, time))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
@@ -137,7 +137,7 @@ class AndroidProposalNotifier(context: Context, private val clock: Clock) : Prop
             .setTimeoutAfter(untilRing.toMillis())
             .setContentIntent(open)
             .addAction(0, c.getString(R.string.action_dismiss), dismiss)
-            .addAction(0, c.getString(R.string.action_arm, name, time), arm)
+            .addAction(0, c.getString(R.string.action_arm), arm)
             .addAction(0, c.getString(R.string.action_other), other)
             .build()
         try {

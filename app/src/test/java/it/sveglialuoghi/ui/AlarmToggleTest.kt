@@ -2,9 +2,11 @@ package it.sveglialuoghi.ui
 
 import it.sveglialuoghi.domain.Alarm
 import it.sveglialuoghi.domain.Repeat
+import it.sveglialuoghi.domain.nextRing
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
@@ -21,148 +23,106 @@ class AlarmToggleTest {
         vibrate = true, gradualVolume = false, snoozeMinutes = 10,
     )
 
+    private fun ring(day: Int) = ZonedDateTime.of(2026, 12, day, 7, 30, 0, 0, zone).toInstant()
+
     @Test
     fun normalAlarmTogglesEnabledAndClearsSkip() {
-        val off = toggleAlarm(alarm(), on = false, now = now, proposalsOn = false)
+        val off = toggleAlarm(alarm(), on = false)
         assertFalse(off.enabled)
         assertNull(off.skippedRing)
-        val on = toggleAlarm(off, on = true, now = now, proposalsOn = false)
+        val on = toggleAlarm(off, on = true)
         assertTrue(on.enabled)
         assertNull(on.armedRing)
     }
 
     @Test
-    fun placeAlarmWithProposalsOffActsNormal() {
-        val off = toggleAlarm(alarm(placeId = 5), on = false, now = now, proposalsOn = false)
-        assertFalse(off.enabled)
-        assertNull(off.armedRing)
-    }
-
-    @Test
-    fun placeAlarmWithProposalsOnArmsNextRingAndLeavesEnabled() {
-        val next = ZonedDateTime.of(2026, 12, 19, 7, 30, 0, 0, zone).toInstant()
-        val on = toggleAlarm(alarm(placeId = 5), on = true, now = now, proposalsOn = true)
-        assertEquals(next, on.armedRing)
+    fun placeAlarmTogglesEnabledLikeAnyAlarm() {
+        val on = toggleAlarm(alarm(placeId = 5, enabled = false), on = true)
         assertTrue(on.enabled)
+        assertNull(on.armedRing)
         assertNull(on.skippedRing)
-        val off = toggleAlarm(on, on = false, now = now, proposalsOn = true)
-        assertNull(off.armedRing)
-        assertTrue(off.enabled)
+        assertFalse(toggleAlarm(on, on = false).enabled)
     }
 
     @Test
-    fun onDemandArmsNextHourMinute() {
-        val later = now.withHour(6).withMinute(0)
-        val on = toggleAlarm(alarm(Repeat.OnDemand), on = true, now = later, proposalsOn = false)
-        assertEquals(ZonedDateTime.of(2026, 12, 18, 7, 30, 0, 0, zone).toInstant(), on.armedRing)
-        val afterTime = toggleAlarm(alarm(Repeat.OnDemand), on = true, now = now, proposalsOn = false)
-        assertEquals(ZonedDateTime.of(2026, 12, 19, 7, 30, 0, 0, zone).toInstant(), afterTime.armedRing)
+    fun switchIsEnabled() {
+        assertTrue(isAlarmOn(alarm()))
+        assertTrue(isAlarmOn(alarm(placeId = 5)))
+        assertFalse(isAlarmOn(alarm(enabled = false)))
+        // An armed ring left by an older version means nothing any more.
+        assertFalse(isAlarmOn(alarm(placeId = 5, enabled = false).copy(armedRing = now.plusHours(3).toInstant())))
     }
 
     @Test
-    fun isOnReflectsArmedOrEnabled() {
-        assertTrue(isAlarmOn(alarm(), now, proposalsOn = false))
-        assertFalse(isAlarmOn(alarm(enabled = false), now, proposalsOn = false))
-        val place = alarm(placeId = 5)
-        assertFalse(isAlarmOn(place, now, proposalsOn = true))
-        assertTrue(isAlarmOn(place.copy(armedRing = now.plusHours(3).toInstant()), now, proposalsOn = true))
-        assertFalse(isAlarmOn(place.copy(armedRing = now.minusHours(3).toInstant()), now, proposalsOn = true))
+    fun skipNextSkipsOnlyTheNextRing() {
+        val skipped = skipNextRing(alarm().copy(skippedRing = null), now)
+        assertEquals(ring(19), skipped.skippedRing)
+        assertTrue(skipped.enabled)
+        assertEquals(ring(20), nextRing(skipped, now)?.toInstant())
     }
 
     @Test
-    fun switchingOffNormalAlarmAlsoClearsPendingArmedRing() {
-        val pending = alarm().copy(armedRing = now.plusHours(2).toInstant())
-        val off = toggleAlarm(pending, on = false, now = now, proposalsOn = false)
-        assertFalse(off.enabled)
-        assertNull(off.armedRing)
+    fun skipNextWorksForPlaceAlarms() {
+        assertEquals(ring(19), skipNextRing(alarm(placeId = 5).copy(skippedRing = null), now).skippedRing)
     }
 
     @Test
-    fun normalAlarmWithFutureArmedRingIsOn() {
-        val a = alarm(enabled = false).copy(armedRing = now.plusHours(2).toInstant())
-        assertTrue(isAlarmOn(a, now, proposalsOn = false))
-        assertFalse(isAlarmOn(a.copy(armedRing = now.minusHours(1).toInstant()), now, proposalsOn = false))
+    fun skipNextNotForOnceOrOffAlarms() {
+        val once = alarm(Repeat.Once).copy(skippedRing = null)
+        assertSame(once, skipNextRing(once, now))
+        val off = alarm(enabled = false).copy(skippedRing = null)
+        assertSame(off, skipNextRing(off, now))
     }
 
     @Test
-    fun editingArmedOnDemandTimeKeepsItArmedAtNewTime() {
-        val original = alarm(Repeat.OnDemand).copy(armedRing = now.plusHours(21).toInstant())
-        val edited = original.copy(hour = 9, minute = 0)
-        val saved = alarmToSave(original, edited, now, proposalsOn = false)
-        assertEquals(ZonedDateTime.of(2026, 12, 19, 9, 0, 0, 0, zone).toInstant(), saved.armedRing)
-        assertNull(saved.skippedRing)
+    fun cancelSkipRingsTheSkippedRingAgain() {
+        val skipped = skipNextRing(alarm().copy(skippedRing = null), now)
+        val cancelled = withoutSkip(skipped)
+        assertNull(cancelled.skippedRing)
+        assertEquals(ring(19), nextRing(cancelled, now)?.toInstant())
     }
 
     @Test
-    fun editingOnDemandWithPastArmedRingDoesNotRearmIt() {
-        // The armed ring has already rung (or passed): editing must not arm it again.
-        val original = alarm(Repeat.OnDemand).copy(armedRing = now.minusHours(3).toInstant())
-        assertNull(alarmToSave(original, original.copy(hour = 9), now, proposalsOn = false).armedRing)
-    }
-
-    @Test
-    fun editingUnarmedOnDemandStaysUnarmed() {
-        val original = alarm(Repeat.OnDemand)
-        assertNull(alarmToSave(original, original.copy(hour = 9), now, proposalsOn = false).armedRing)
-    }
-
-    @Test
-    fun editingDisabledOnceAlarmEnablesIt() {
+    fun editingDisabledNormalAlarmEnablesIt() {
         val original = alarm(Repeat.Once, enabled = false)
-        val saved = alarmToSave(original, original.copy(hour = 9), now, proposalsOn = false)
-        assertTrue(saved.enabled)
+        assertTrue(alarmToSave(original, original.copy(hour = 9)).enabled)
     }
 
     @Test
-    fun newAlarmIsEnabledAndUnarmed() {
-        val saved = alarmToSave(null, alarm(enabled = false).copy(id = 0), now, proposalsOn = false)
-        assertTrue(saved.enabled)
+    fun editingPlaceAlarmKeepsItsSwitch() {
+        val off = alarm(placeId = 5, enabled = false)
+        assertFalse(alarmToSave(off, off.copy(hour = 9)).enabled)
+        val on = alarm(placeId = 5)
+        assertTrue(alarmToSave(on, on.copy(hour = 9)).enabled)
+    }
+
+    @Test
+    fun editingClearsSkipAndArmedRing() {
+        val original = alarm().copy(armedRing = now.plusHours(21).toInstant())
+        val saved = alarmToSave(original, original.copy(hour = 9))
+        assertNull(saved.skippedRing)
         assertNull(saved.armedRing)
     }
 
     @Test
-    fun placeAlarmMovedToNoPlaceBecomesNormalAndClearsArmedRing() {
-        val original = alarm(placeId = 5, enabled = false).copy(armedRing = now.plusHours(21).toInstant())
-        val saved = alarmToSave(original, original.copy(placeId = null), now, proposalsOn = true)
-        assertNull(saved.armedRing)
-        assertTrue(saved.enabled) // its switch was on
+    fun newAlarmIsEnabled() {
+        assertTrue(alarmToSave(null, alarm(enabled = false).copy(id = 0)).enabled)
+        assertTrue(alarmToSave(null, alarm(placeId = 5, enabled = false).copy(id = 0)).enabled)
     }
 
     @Test
-    fun placeAlarmWithSwitchOffMovedToNoPlaceStaysOff() {
+    fun placeAlarmMovedToNoPlaceBecomesNormalAndOn() {
         val original = alarm(placeId = 5, enabled = false)
-        val saved = alarmToSave(original, original.copy(placeId = null), now, proposalsOn = true)
-        assertNull(saved.armedRing)
-        assertFalse(saved.enabled)
+        val saved = alarmToSave(original, original.copy(placeId = null))
+        assertNull(saved.placeId)
+        assertTrue(saved.enabled)
     }
 
     @Test
-    fun unlinkingUnarmedPlaceAlarmWithProposalsOnKeepsItOff() {
-        // Its switch showed the armed ring (none), not `enabled`: it must not start ringing on its days.
-        val unlinked = unlinkedFromPlace(alarm(placeId = 5), now, proposalsOn = true)
-        assertNull(unlinked.placeId)
-        assertFalse(unlinked.enabled)
-        assertFalse(isAlarmOn(unlinked, now, proposalsOn = false))
-    }
-
-    @Test
-    fun unlinkingArmedPlaceAlarmWithProposalsOnKeepsItOn() {
-        val armed = alarm(placeId = 5).copy(armedRing = now.plusHours(21).toInstant())
-        val unlinked = unlinkedFromPlace(armed, now, proposalsOn = true)
-        assertNull(unlinked.placeId)
-        assertTrue(unlinked.enabled)
-        assertNull(unlinked.armedRing)
-    }
-
-    @Test
-    fun unlinkingPlaceAlarmWithProposalsOffKeepsEnabled() {
-        assertTrue(unlinkedFromPlace(alarm(placeId = 5), now, proposalsOn = false).enabled)
-        assertFalse(unlinkedFromPlace(alarm(placeId = 5, enabled = false), now, proposalsOn = false).enabled)
-    }
-
-    @Test
-    fun unlinkingOnDemandPlaceAlarmKeepsItsArmedRing() {
-        val armed = alarm(Repeat.OnDemand, placeId = 5).copy(armedRing = now.plusHours(21).toInstant())
-        assertEquals(armed.copy(placeId = null), unlinkedFromPlace(armed, now, proposalsOn = true))
+    fun unlinkingKeepsTheSwitch() {
+        val on = unlinkedFromPlace(alarm(placeId = 5))
+        assertNull(on.placeId)
+        assertTrue(on.enabled)
+        assertFalse(unlinkedFromPlace(alarm(placeId = 5, enabled = false)).enabled)
     }
 }

@@ -55,11 +55,11 @@ class ProposalWorkerTest {
         TestListenableWorkerBuilder<ProposalWorker>(env.context).setInputData(input).build().doWork()
     }
 
-    /** Proposals on, a place at [home], and a daily 18:00 alarm linked to it (today's ring is within the lead). */
+    /** Proposals on, a place at [home], and a daily 18:00 alarm linked to it, off (today's ring is within the lead). */
     private fun seed(): Long = runBlocking {
         env.settings.update { it.copy(proposalsOn = true) }
         val placeId = env.repo.upsertPlace(Place(0, "Casa", home.lat, home.lon, 300))
-        env.repo.upsert(env.alarm(18, 0, Repeat.Daily).copy(placeId = placeId))
+        env.repo.upsert(env.alarm(18, 0, Repeat.Daily).copy(placeId = placeId, enabled = false))
     }
 
     @Test
@@ -175,5 +175,26 @@ class ProposalWorkerTest {
         val conflicts = shown.single { it.alarm.id == id }.conflicts
         assertEquals(listOf(other), conflicts.filterIsInstance<Conflict.OwnAlarm>().map { it.alarm.id })
         assertTrue(conflicts.none { it is Conflict.SystemClock })
+    }
+
+    @Test
+    fun enabled_place_alarm_is_not_proposed_and_manual_check_says_already_on() {
+        val id = seed()
+        runBlocking { env.repo.update(id) { it.copy(enabled = true) } }
+        runWorker()
+        assertTrue(shown.isEmpty())
+        assertEquals(CheckOutcome.AlreadyDone, runBlocking { ProposalCheck.run(env.context, manual = true) })
+    }
+
+    @Test
+    fun manual_check_proposes_a_skipped_ring_again() {
+        val id = seed()
+        runWorker()
+        val ring = shown.single().ring.toInstant()
+        runBlocking { it.sveglialuoghi.proposal.ProposalActions.dismiss(env.context, id, ring) }
+        shown.clear()
+        runWorker()
+        assertTrue(shown.isEmpty())
+        assertEquals(CheckOutcome.Proposed(1), runBlocking { ProposalCheck.run(env.context, manual = true) })
     }
 }

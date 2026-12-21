@@ -7,7 +7,11 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import it.sveglialuoghi.MainActivity
 import it.sveglialuoghi.R
@@ -96,5 +100,37 @@ class AlarmListSmokeTest {
         assertEquals(Repeat.Once, alarms[0].repeat)
         // The shadow AlarmManager is not shared with the app-scope thread; the cache proves it was scheduled.
         assertEquals(1, RingCache(env.context).read().size)
+    }
+
+    @Test
+    fun skipNextAndCancelSkipFromTheCardMenu() {
+        val id = runBlocking { env.repo.upsert(env.alarm(7, 30, Repeat.Daily)) }
+        val more = env.context.getString(R.string.alarm_more)
+        val skippedText = env.context.getString(R.string.skipped_ring, "", "").substringBefore(" ").trim()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription(more).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithContentDescription(more).performClick()
+            compose.onNodeWithText(env.context.getString(R.string.skip_next)).performClick()
+            compose.waitUntil(5_000) { runBlocking { env.repo.get(id)!!.skippedRing } != null }
+            assertEquals(env.now.plusDays(1).withHour(7).withMinute(30).toInstant(), runBlocking { env.repo.get(id)!!.skippedRing })
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithText(skippedText, substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithContentDescription(more).performClick()
+            compose.onNodeWithText(env.context.getString(R.string.cancel_skip)).performClick()
+            compose.waitUntil(5_000) { runBlocking { env.repo.get(id)!!.skippedRing } == null }
+        }
+    }
+
+    @Test
+    fun onceAlarmHasNoSkipMenu() {
+        runBlocking { env.repo.upsert(env.alarm(7, 30, Repeat.Once)) }
+        val more = env.context.getString(R.string.alarm_more)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithText("7:30", substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onAllNodesWithContentDescription(more).assertCountEquals(0)
+        }
     }
 }

@@ -10,7 +10,6 @@
     <string name="repeat_once">Una volta</string>
     <string name="repeat_daily">Ogni giorno</string>
     <string name="repeat_range">%1$s-%2$s</string>
-    <string name="repeat_days">Giorni</string>
     <string name="repeat_on_demand">Solo su richiesta</string>
     <string name="menu_places">Luoghi</string>
     <string name="menu_settings">Impostazioni</string>
@@ -75,14 +74,14 @@
     <string name="location_check_running">Controllo della posizione per le proposte</string>
     <string name="channel_proposals">Proposte</string>
     <string name="channel_proposals_silent">Proposte silenziose</string>
-    <string name="proposal_title">Sei a %1$s</string>
-    <string name="proposal_text">Sveglia proposta: %1$s %2$s, %3$s</string>
+    <string name="proposal_title">Attivare %1$s %2$s?</string>
+    <string name="proposal_text">Sei a %1$s. Suona %2$s, poi nei suoi giorni.</string>
     <string name="conflict_own">C\'è già %1$s %2$s</string>
     <string name="conflict_system">C\'è già una sveglia dell\'Orologio alle %1$s</string>
     <string name="today">oggi</string>
     <string name="tomorrow">domani</string>
     <string name="action_dismiss">Annulla per oggi</string>
-    <string name="action_arm">Imposta %1$s %2$s</string>
+    <string name="action_arm">Attiva</string>
     <string name="action_other">Imposta un\'altra</string>
     <string name="conflict_question_own">Disattivare %1$s %2$s?</string>
     <string name="conflict_question_system">Disattivare la sveglia dell\'Orologio delle %1$s?</string>
@@ -133,7 +132,7 @@
     <string name="check_not_in_place">Sei a %2$d m da %1$s. I suggerimenti partono dentro il raggio del luogo.</string>
     <string name="check_no_alarm_here">Nessuna sveglia è collegata a %1$s.</string>
     <string name="check_nothing_due">Sei a %1$s, ma nessuna sua sveglia suona nelle prossime %2$d ore.</string>
-    <string name="check_already_done">Niente di nuovo: le sveglie di questo luogo sono già attive o saltate.</string>
+    <string name="check_already_done">Niente di nuovo: le sveglie di questo luogo sono già attive.</string>
     <string name="check_proposed">Proposte inviate: %1$d</string>
     <string name="settings_location_title">Posizione</string>
     <string name="settings_location_always">Consentita sempre: le proposte funzionano anche con l\'app chiusa.</string>
@@ -141,4 +140,9 @@
     <string name="settings_location_approximate">Solo approssimativa: le proposte richiedono la posizione precisa.</string>
     <string name="settings_location_none">Non consentita: nessuna proposta per luogo.</string>
     <string name="settings_app_permissions">Permessi dell\'app</string>
+    <string name="alarm_repeat">Ripeti</string>
+    <string name="alarm_more">Opzioni sveglia</string>
+    <string name="skip_next">Salta la prossima sveglia</string>
+    <string name="cancel_skip">Annulla salto</string>
+    <string name="skipped_ring">Saltata: %1$s %2$s</string>
 </resources>

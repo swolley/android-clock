@@ -10,6 +10,7 @@ data class Alarm(
     val repeat: Repeat,
     val enabled: Boolean,
     val placeId: Long?,
+    /** Unused since the persistent place model: always null (kept so the Room schema stays). */
     val armedRing: Instant?,
     val skippedRing: Instant?,
     val ringtoneUri: String?,

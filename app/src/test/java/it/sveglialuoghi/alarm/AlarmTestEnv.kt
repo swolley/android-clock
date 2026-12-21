@@ -33,7 +33,7 @@ class AlarmTestEnv {
     init {
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
         ServiceLocator.installForTest(repo, settings, clock)
-        runBlocking { settings.update { it.copy(onboardingDone = true) } }
+        runBlocking { settings.update { it.copy(onboardingDone = true, placeModelV2Done = true) } }
     }
 
     fun scheduler() = AlarmScheduler(context, repo, settings, clock)

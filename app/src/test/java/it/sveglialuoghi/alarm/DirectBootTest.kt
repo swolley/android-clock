@@ -6,6 +6,7 @@ import it.sveglialuoghi.domain.Repeat
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -64,20 +65,43 @@ class DirectBootTest {
     }
 
     @Test
-    fun cached_rings_follow_once_skipped_and_armed_rules() = runTest {
+    fun cached_rings_follow_once_skipped_and_place_rules() = runTest {
         val once = env.repo.upsert(env.alarm(9, 0, Repeat.Once))
         val skipped = env.now.plusDays(2).withHour(6).toInstant()
         val daily = env.repo.upsert(env.alarm(6, 0, Repeat.Daily).copy(skippedRing = skipped))
         env.settings.update { it.copy(proposalsOn = true) }
-        val armed = env.now.plusDays(3).withHour(8).toInstant()
-        val place = env.repo.upsert(env.alarm(8, 0, Repeat.Daily).copy(placeId = 1, armedRing = armed))
+        val place = env.repo.upsert(env.alarm(8, 0, Repeat.Daily).copy(placeId = 1))
+        // Off, with an armed ring left by an older version: nothing is cached.
+        val placeOff = env.repo.upsert(
+            env.alarm(8, 30, Repeat.Daily).copy(placeId = 2, enabled = false, armedRing = env.now.plusDays(1).toInstant()),
+        )
         env.scheduler().rescheduleAll()
 
         val byAlarm = cache.read().groupBy({ it.alarmId }, { it.ringMillis })
         assertEquals(listOf(env.now.plusDays(1).withHour(9).toInstant().toEpochMilli()), byAlarm[once])
         val dailyExpected = (1L..8L).map { env.now.plusDays(it).withHour(6).toInstant() }.filter { it != skipped }
         assertEquals(dailyExpected.map { it.toEpochMilli() }, byAlarm[daily])
-        assertEquals(listOf(armed.toEpochMilli()), byAlarm[place])
+        // An enabled place alarm is cached every day like a normal one.
+        assertEquals((1L..8L).map { env.now.plusDays(it).withHour(8).toInstant().toEpochMilli() }, byAlarm[place])
+        assertNull(byAlarm[placeOff])
+    }
+
+    @Test
+    fun locked_place_alarm_rings_from_cache_after_reboot() = runTest {
+        env.settings.update { it.copy(proposalsOn = true) }
+        val id = env.repo.upsert(env.alarm(7, 0, Repeat.Daily).copy(placeId = 1))
+        env.scheduler().rescheduleAll()
+        simulateReboot()
+        userManager.setUserUnlocked(false)
+
+        RescheduleReceiver.handle(env.context, Intent.ACTION_LOCKED_BOOT_COMPLETED)
+        val tomorrow = env.now.plusDays(1).withHour(7).toInstant()
+        assertEquals(mapOf(id.toInt() to tomorrow.toEpochMilli()), scheduledByRequestCode())
+
+        // It rings while still locked, and stays on: the day after comes from the cache too.
+        AlarmReceiver.handleAsync(env.context, AlarmReceiver.ringIntent(env.context, id, tomorrow))
+        val dayAfter = env.now.plusDays(2).withHour(7).toInstant().toEpochMilli()
+        assertEquals(mapOf(id.toInt() to dayAfter), scheduledByRequestCode())
     }
 
     @Test

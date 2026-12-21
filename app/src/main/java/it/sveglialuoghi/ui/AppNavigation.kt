@@ -79,6 +79,7 @@ fun AppNavigation(viewModel: AlarmListViewModel = viewModel(), showListRequests:
                 AlarmEditScreen(
                     initial = alarm,
                     places = state?.places.orEmpty(),
+                    proposalsOn = state?.settings?.proposalsOn == true,
                     onSave = { edited -> viewModel.save(if (id == 0L) null else alarm, edited) { nav.popBackStack() } },
                     onCancel = { nav.popBackStack() },
                 )

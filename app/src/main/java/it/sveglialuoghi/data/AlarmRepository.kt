@@ -27,6 +27,14 @@ class AlarmRepository(private val db: AppDatabase) {
         transform(current).copy(id = id).also { if (it != current) alarmDao.upsert(it.toEntity()) }
     }
 
+    /** Atomic read-modify-write of every alarm; only the changed ones are written. */
+    suspend fun updateAll(transform: (Alarm) -> Alarm) = db.withTransaction {
+        for (current in alarmDao.getAll().map { it.toDomain() }) {
+            val updated = transform(current).copy(id = current.id)
+            if (updated != current) alarmDao.upsert(updated.toEntity())
+        }
+    }
+
     fun places(): Flow<List<Place>> = placeDao.observeAll().map { l -> l.map { it.toDomain() } }
     suspend fun allPlaces(): List<Place> = placeDao.getAll().map { it.toDomain() }
     suspend fun upsertPlace(p: Place): Long = placeDao.upsert(p.toEntity())

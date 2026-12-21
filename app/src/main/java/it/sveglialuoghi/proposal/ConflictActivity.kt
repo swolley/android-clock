@@ -33,8 +33,9 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 
 /**
- * "Set" on a proposal that has conflicts. Arms the proposal first, then asks about each
- * conflicting alarm in turn, then closes. A stale proposal arms nothing and asks nothing.
+ * "Turn on" on a proposal that has conflicts. Switches the proposed alarm on first, then asks
+ * about each conflicting alarm in turn, then closes. A stale proposal (an alarm already on
+ * included) changes nothing and asks nothing.
  */
 class ConflictActivity : ComponentActivity() {
     private sealed interface Question {
@@ -56,7 +57,7 @@ class ConflictActivity : ComponentActivity() {
         val app = applicationContext
         val ring = Instant.ofEpochMilli(ringMillis)
         cancelProposalNotification(app, alarmId)
-        // In the app scope: arming must finish even if the dialog is closed at once. Idempotent,
+        // In the app scope: switching on must finish even if the dialog is closed at once. Idempotent,
         // so running it again after a rotation is harmless.
         val armed = ServiceLocator.appScope().async { ProposalActions.arm(app, alarmId, placeId, ring) }
 
@@ -70,7 +71,7 @@ class ConflictActivity : ComponentActivity() {
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        Log.e(TAG, "Arming alarm $alarmId failed", e)
+                        Log.e(TAG, "Turning on alarm $alarmId failed", e)
                         false
                     }
                     questions = if (ok) loadQuestions(app) else emptyList()

@@ -8,6 +8,7 @@ import android.os.Build
 import android.util.Log
 import it.sveglialuoghi.MainActivity
 import it.sveglialuoghi.data.AlarmRepository
+import it.sveglialuoghi.data.PlaceModelMigration
 import it.sveglialuoghi.data.SettingsStore
 import it.sveglialuoghi.domain.Alarm
 import it.sveglialuoghi.domain.afterRing
@@ -34,21 +35,22 @@ class AlarmScheduler(
 
     /**
      * Sets the next ring of every alarm, cancels alarms that have none, and rewrites the cached
-     * regular rings. Snoozes are left alone.
+     * regular rings. Snoozes are left alone. The one-time [PlaceModelMigration] runs first, so
+     * data from an older version is never scheduled with the new meaning of `enabled`.
      */
     suspend fun rescheduleAll() = lock.withLock {
-        val proposalsOn = settings.current().proposalsOn
+        PlaceModelMigration.ensure(repo, settings, clock.instant())
         val now = ZonedDateTime.now(clock)
         val cached = mutableListOf<CachedRing>()
         for (alarm in repo.allAlarms()) {
             // One bad alarm must not stop the others from being scheduled.
             try {
-                val ring = nextRing(alarm, now, proposalsOn)?.toInstant()
+                val ring = nextRing(alarm, now)?.toInstant()
                 if (ring == null) {
                     cancelRequest(context, requestCode(alarm.id, snoozed = false))
                 } else {
                     set(context, alarm.id, snoozed = false, ring)
-                    upcomingRings(alarm, ring, now, proposalsOn).mapTo(cached) { alarm.toCachedRing(it) }
+                    upcomingRings(alarm, ring, now).mapTo(cached) { alarm.toCachedRing(it) }
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Could not schedule alarm ${alarm.id}", e)
@@ -84,15 +86,15 @@ class AlarmScheduler(
      * [first] and the rings after it up to [CACHE_DAYS] from [now], each computed by [nextRing]
      * on the alarm as it will be once the previous ring has rung.
      */
-    private fun upcomingRings(alarm: Alarm, first: Instant, now: ZonedDateTime, proposalsOn: Boolean): List<Instant> {
+    private fun upcomingRings(alarm: Alarm, first: Instant, now: ZonedDateTime): List<Instant> {
         val until = now.plusDays(CACHE_DAYS).toInstant()
         val rings = mutableListOf(first)
-        var state = alarm.afterRing(first, proposalsOn)
+        var state = alarm.afterRing()
         while (rings.size < MAX_CACHED_PER_ALARM) {
-            val next = nextRing(state, rings.last().atZone(now.zone), proposalsOn)?.toInstant() ?: break
+            val next = nextRing(state, rings.last().atZone(now.zone))?.toInstant() ?: break
             if (next.isAfter(until)) break
             rings += next
-            state = state.afterRing(next, proposalsOn)
+            state = state.afterRing()
         }
         return rings
     }

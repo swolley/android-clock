@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.ZonedDateTime
 
 data class PlaceRow(val place: Place, val linkedAlarms: Int)
 
@@ -61,9 +60,7 @@ class PlacesViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         // In the app scope: the unlinked alarms must be rescheduled even if the screen closes.
         ServiceLocator.appScope().launch {
-            val proposalsOn = ServiceLocator.settings(app).current().proposalsOn
-            val now = ZonedDateTime.now(ServiceLocator.clock())
-            repo.deletePlace(id) { unlinkedFromPlace(it, now, proposalsOn) }
+            repo.deletePlace(id) { unlinkedFromPlace(it) }
             ServiceLocator.scheduler(app).rescheduleAll()
         }.join()
         onPlacesChanged()

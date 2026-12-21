@@ -102,7 +102,7 @@ class SnoozeCancelTest {
     fun switching_off_in_list_cancels_snooze() = runBlocking {
         val id = snoozed()
         val vm = AlarmListViewModel(env.context as Application)
-        vm.toggle(env.repo.get(id)!!, on = false, proposalsOn = false).join()
+        vm.toggle(env.repo.get(id)!!, on = false).join()
         assertNoSnooze(id)
         assertTrue(env.shadowAlarmManager.scheduledAlarms.isEmpty())
     }

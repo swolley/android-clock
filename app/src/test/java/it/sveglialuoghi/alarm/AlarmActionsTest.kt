@@ -30,14 +30,13 @@ class AlarmActionsTest {
     }
 
     @Test
-    fun onRang_keeps_place_once_alarm_enabled_when_proposals_on() = runTest {
+    fun onRang_disables_place_once_alarm_when_proposals_on() = runTest {
         env.settings.update { it.copy(proposalsOn = true) }
         val ring = env.now.withHour(9).toInstant()
-        val id = env.repo.upsert(env.alarm(9, 0, Repeat.Once).copy(placeId = 1, armedRing = ring))
+        val id = env.repo.upsert(env.alarm(9, 0, Repeat.Once).copy(placeId = 1))
         AlarmActions.onRang(env.context, id, ring)
-        val after = env.repo.get(id)!!
-        assertTrue(after.enabled)
-        assertNull(after.armedRing)
+        assertFalse(env.repo.get(id)!!.enabled)
+        assertNull(env.alarmManager.nextAlarmClock)
     }
 
     @Test
@@ -49,33 +48,27 @@ class AlarmActionsTest {
     }
 
     @Test
-    fun onRang_clears_armed_ring() = runTest {
+    fun onRang_place_repeating_alarm_stays_on_and_rings_next_day() = runTest {
+        // The user's case: a weekly place alarm rang this morning and must still be on.
         env.settings.update { it.copy(proposalsOn = true) }
         val ring = env.now.withHour(9).toInstant()
         val pastSkip = env.now.minusDays(1).withHour(9).toInstant()
-        val id = env.repo.upsert(
-            env.alarm(9, 0, Repeat.Daily).copy(placeId = 1, armedRing = ring, skippedRing = pastSkip),
-        )
+        val id = env.repo.upsert(env.alarm(9, 0, Repeat.Daily).copy(placeId = 1, skippedRing = pastSkip))
         AlarmActions.onRang(env.context, id, ring)
         val after = env.repo.get(id)!!
-        assertNull(after.armedRing)
-        assertNull(after.skippedRing)
         assertTrue(after.enabled)
-        // Place alarm with proposals on and nothing armed: no ring left to schedule.
-        assertNull(env.alarmManager.nextAlarmClock)
+        assertNull(after.skippedRing)
+        assertNull(after.armedRing)
+        assertEquals(env.now.plusDays(1).withHour(9).toInstant().toEpochMilli(), env.alarmManager.nextAlarmClock.triggerTime)
     }
 
     @Test
-    fun onRang_keeps_other_armed_ring_and_future_skip_and_reschedules_repeating() = runTest {
+    fun onRang_keeps_future_skip_and_reschedules_repeating() = runTest {
         val ring = env.now.withHour(9).toInstant()
         val futureSkip = env.now.plusDays(1).withHour(9).toInstant()
-        val otherArmed = env.now.plusDays(3).withHour(6).toInstant()
-        val id = env.repo.upsert(
-            env.alarm(9, 0, Repeat.Daily).copy(armedRing = otherArmed, skippedRing = futureSkip),
-        )
+        val id = env.repo.upsert(env.alarm(9, 0, Repeat.Daily).copy(skippedRing = futureSkip))
         AlarmActions.onRang(env.context, id, ring)
         val after = env.repo.get(id)!!
-        assertEquals(otherArmed, after.armedRing)
         assertEquals(futureSkip, after.skippedRing)
         assertTrue(after.enabled)
         assertEquals(env.now.plusDays(2).withHour(9).toInstant().toEpochMilli(), env.alarmManager.nextAlarmClock.triggerTime)
