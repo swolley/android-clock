@@ -52,12 +52,18 @@ fun withoutSkip(alarm: Alarm): Alarm = alarm.copy(skippedRing = null)
 
 /**
  * The alarm to store when [edited] is saved over [original] (null for a new alarm). As in the
- * native clock a new or edited alarm is switched on, except an edited alarm linked to a place,
- * which keeps its switch: an alarm for another place must not start ringing because it was
- * edited. A pending skip is cleared: the edited alarm rings as now set.
+ * native clock a new or edited alarm is switched on, except with place suggestions on: a new
+ * alarm linked to a place starts off (a suggestion turns it on there), an edited one keeps its
+ * switch (an alarm for another place must not start ringing because it was edited). A pending
+ * skip is cleared: the edited alarm rings as now set.
  */
-fun alarmToSave(original: Alarm?, edited: Alarm): Alarm {
-    val on = original == null || original.enabled || edited.placeId == null
+fun alarmToSave(original: Alarm?, edited: Alarm, proposalsOn: Boolean): Alarm {
+    val placeRules = proposalsOn && edited.placeId != null
+    val on = when {
+        !placeRules -> true
+        original == null -> false
+        else -> original.enabled
+    }
     return edited.copy(enabled = on, armedRing = null, skippedRing = null)
 }
 
@@ -137,7 +143,7 @@ class AlarmListViewModel(app: Application) : AndroidViewModel(app) {
     /** Saving an edit cancels a pending snooze of the alarm: the edited alarm rings as now set. */
     fun save(original: Alarm?, edited: Alarm, onDone: () -> Unit = {}) = viewModelScope.launch {
         launchChange {
-            repo.upsert(alarmToSave(original, edited))
+            repo.upsert(alarmToSave(original, edited, settingsStore.current().proposalsOn))
             if (original != null && original.id != 0L) scheduler().cancelSnooze(original.id)
             scheduler().rescheduleAll()
         }.join()

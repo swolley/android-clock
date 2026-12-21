@@ -79,7 +79,7 @@ class SetAlarmActivity : ComponentActivity() {
         ServiceLocator.appScope().launch {
             val ok = try {
                 val snooze = ServiceLocator.settings(app).current().defaultSnoozeMinutes
-                ServiceLocator.repository(app).upsert(alarmToSave(null, alarm.copy(snoozeMinutes = snooze)))
+                ServiceLocator.repository(app).upsert(alarmToSave(null, alarm.copy(snoozeMinutes = snooze), ServiceLocator.settings(app).current().proposalsOn))
                 ServiceLocator.scheduler(app).rescheduleAll()
                 true
             } catch (e: Exception) {

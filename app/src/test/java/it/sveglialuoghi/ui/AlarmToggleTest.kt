@@ -85,35 +85,51 @@ class AlarmToggleTest {
     @Test
     fun editingDisabledNormalAlarmEnablesIt() {
         val original = alarm(Repeat.Once, enabled = false)
-        assertTrue(alarmToSave(original, original.copy(hour = 9)).enabled)
+        assertTrue(alarmToSave(original, original.copy(hour = 9), proposalsOn = true).enabled)
+        assertTrue(alarmToSave(original, original.copy(hour = 9), proposalsOn = false).enabled)
     }
 
     @Test
-    fun editingPlaceAlarmKeepsItsSwitch() {
+    fun editingPlaceAlarmWithProposalsOnKeepsItsSwitch() {
         val off = alarm(placeId = 5, enabled = false)
-        assertFalse(alarmToSave(off, off.copy(hour = 9)).enabled)
+        assertFalse(alarmToSave(off, off.copy(hour = 9), proposalsOn = true).enabled)
         val on = alarm(placeId = 5)
-        assertTrue(alarmToSave(on, on.copy(hour = 9)).enabled)
+        assertTrue(alarmToSave(on, on.copy(hour = 9), proposalsOn = true).enabled)
+    }
+
+    @Test
+    fun editingPlaceAlarmWithProposalsOffEnablesItLikeANormalAlarm() {
+        val off = alarm(placeId = 5, enabled = false)
+        val saved = alarmToSave(off, off.copy(hour = 9), proposalsOn = false)
+        assertTrue(saved.enabled)
+        assertEquals(5L, saved.placeId)
     }
 
     @Test
     fun editingClearsSkipAndArmedRing() {
         val original = alarm().copy(armedRing = now.plusHours(21).toInstant())
-        val saved = alarmToSave(original, original.copy(hour = 9))
+        val saved = alarmToSave(original, original.copy(hour = 9), proposalsOn = false)
         assertNull(saved.skippedRing)
         assertNull(saved.armedRing)
     }
 
     @Test
     fun newAlarmIsEnabled() {
-        assertTrue(alarmToSave(null, alarm(enabled = false).copy(id = 0)).enabled)
-        assertTrue(alarmToSave(null, alarm(placeId = 5, enabled = false).copy(id = 0)).enabled)
+        assertTrue(alarmToSave(null, alarm(enabled = false).copy(id = 0), proposalsOn = true).enabled)
+        assertTrue(alarmToSave(null, alarm(enabled = false).copy(id = 0), proposalsOn = false).enabled)
+        assertTrue(alarmToSave(null, alarm(placeId = 5, enabled = false).copy(id = 0), proposalsOn = false).enabled)
+    }
+
+    @Test
+    fun newPlaceAlarmWithProposalsOnStartsOff() {
+        // A suggestion turns it on when the phone is at its place.
+        assertFalse(alarmToSave(null, alarm(placeId = 5).copy(id = 0), proposalsOn = true).enabled)
     }
 
     @Test
     fun placeAlarmMovedToNoPlaceBecomesNormalAndOn() {
         val original = alarm(placeId = 5, enabled = false)
-        val saved = alarmToSave(original, original.copy(placeId = null))
+        val saved = alarmToSave(original, original.copy(placeId = null), proposalsOn = true)
         assertNull(saved.placeId)
         assertTrue(saved.enabled)
     }
