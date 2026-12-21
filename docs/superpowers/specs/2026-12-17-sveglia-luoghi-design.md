@@ -3,6 +3,19 @@
 Data: 2026-12-17
 Piattaforma: Android, telefono dell'utente OnePlus (OxygenOS).
 
+## Modifica 2026-12-21 (decisione dell'utente)
+
+Questa sezione prevale sul resto del documento dove lo contraddice. Motivo: con due sveglie settimanali collegate a due luoghi diversi (casa e casa della fidanzata, stessi giorni, ora e luogo diversi) ogni sveglia, dopo aver suonato una volta, risultava spenta e andava confermata di nuovo ogni sera. L'utente vuole il comportamento della sveglia nativa.
+
+1. **Un solo stato acceso/spento.** Ogni sveglia, collegata a un luogo o no, con proposte accese o spente, è accesa o spenta. L'interruttore della lista mostra questo stato. Una sveglia collegata a un luogo e accesa suona da sola nei suoi giorni, come una sveglia normale. Non esiste più "armata per un solo suono". La ripetizione "solo su richiesta" non esiste più.
+2. **Proposte.** Con le proposte accese, si propone una sveglia se il telefono è nel suo luogo, la sveglia è spenta e il suo prossimo suono previsto (non saltato) cade entro l'anticipo (default 12 ore). Le sveglie già accese non vengono mai proposte: non c'è niente da riconfermare ogni sera. Ogni suono viene proposto una sola volta; il pulsante "Proponi ora" può riproporlo.
+3. **"Attiva".** Accettare la proposta accende la sveglia in modo permanente: da quel momento suona in tutti i suoi giorni. Se nel frattempo è già accesa, non si fa niente e la notifica si chiude. "Annulla per oggi" salta quel suono senza accendere la sveglia.
+4. **Conflitti.** Oltre alle sveglie accese entro 3 ore dal suono proposto, è in conflitto ogni sveglia accesa collegata a un altro luogo il cui prossimo suono cade entro l'anticipo: l'utente è qui, non là. "Disattiva" sull'altra sveglia: se è collegata a un luogo, la spegne (verrà riproposta quando l'utente torna in quel luogo); se è una sveglia normale che si ripete, salta solo quel suono; se suona una volta sola, la spegne. Le sveglie dell'Orologio restano come prima.
+5. **Salta la prossima sveglia.** Come nella sveglia nativa, ogni sveglia accesa che si ripete ha nel menu della lista "Salta la prossima sveglia": solo il prossimo suono viene saltato, poi la sveglia suona di nuovo normalmente. La lista mostra "Saltata: <giorno> <ora>" con "Annulla salto". Non c'è per le sveglie che suonano una volta sola: si spengono con l'interruttore.
+6. **Dopo il suono.** Una sveglia che si ripete resta accesa. Una sveglia che suona una volta sola si spegne, collegata a un luogo o no.
+
+Altro: la ripetizione si sceglie toccando i sette giorni, senza preset (nessun giorno: una volta sola). Il luogo nella modifica della sveglia si vede solo con le proposte accese; con le proposte spente la sveglia lo conserva. Al primo avvio della nuova versione i dati vengono convertiti una sola volta: una sveglia collegata a un luogo resta accesa solo se era armata per un suono ancora da venire (con proposte spente conserva il suo interruttore), le sveglie "solo su richiesta" diventano giornaliere e spente.
+
 ## Intento
 
 L'utente dorme o lavora in posti diversi e vuole che il telefono gli proponga la sveglia giusta per il luogo in cui si trova, senza doverci pensare. L'app sostituisce del tutto l'app Orologio/Sveglie di sistema: deve fare almeno tutto quello che fa una sveglia nativa ed essere affidabile.

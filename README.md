@@ -7,7 +7,8 @@
 - Sveglie esatte, anche con schermo bloccato, silenzioso o Non disturbare, e dopo il riavvio.
 - Creazione sveglie con Google Assistant ("metti una sveglia alle 7").
 - Luoghi su mappa, con controlli della posizione in background.
-- Proposta di sveglia all'arrivo in un luogo, con notifica a tre pulsanti e gestione dei conflitti.
+- Sveglie collegate a un luogo: accese o spente come ogni sveglia, suonano nei loro giorni. Quando sei in un luogo e una sua sveglia è spenta, l'app propone di attivarla (notifica a tre pulsanti, gestione dei conflitti con le sveglie di altri luoghi).
+- "Salta la prossima sveglia" dal menu di ogni sveglia che si ripete, come nella sveglia nativa.
 - Onboarding, banner rosso se manca un permesso importante, sveglia di prova tra 1 minuto.
 - Lingua: segue quella del telefono (inglese di base, italiano incluso).
 
