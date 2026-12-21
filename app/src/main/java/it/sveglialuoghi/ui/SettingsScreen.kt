@@ -37,6 +37,11 @@ import kotlinx.coroutines.withContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import it.sveglialuoghi.R
+import it.sveglialuoghi.location.LocationPermissions
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material3.OutlinedButton
 import it.sveglialuoghi.ServiceLocator
 import it.sveglialuoghi.data.Settings
 import it.sveglialuoghi.domain.Repeat
@@ -108,6 +113,7 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = viewModel(
             LeadHoursSlider(settings.leadHours, viewModel::setLeadHours)
             ChoiceRow(R.string.settings_check_interval, settings.checkIntervalHours, CHECK_INTERVALS, viewModel::setCheckInterval)
             ChoiceRow(R.string.settings_default_snooze, settings.defaultSnoozeMinutes, SNOOZE_CHOICES, viewModel::setDefaultSnooze)
+            PermissionsSection()
             Button(
                 onClick = {
                     viewModel.scheduleTestAlarm(testLabel) { h, m ->
@@ -143,6 +149,29 @@ private fun ChoiceRow(titleRes: Int, current: Int, choices: List<Int>, onPick: (
             choices.forEach { c ->
                 FilterChip(selected = c == current, onClick = { onPick(c) }, label = { Text(c.toString()) })
             }
+        }
+    }
+}
+
+/** What location the app may use, and a way to the system page where it can be changed. */
+@Composable
+private fun PermissionsSection() {
+    val context = LocalContext.current
+    var refresh by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh++ }
+    val status = remember(refresh) {
+        when {
+            LocationPermissions.hasBackground(context) && LocationPermissions.hasFine(context) -> R.string.settings_location_always
+            LocationPermissions.hasFine(context) -> R.string.settings_location_foreground
+            LocationPermissions.hasAny(context) -> R.string.settings_location_approximate
+            else -> R.string.settings_location_none
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.settings_location_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(status), style = MaterialTheme.typography.bodyMedium)
+        OutlinedButton(onClick = { openAppSettings(context) }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.settings_app_permissions))
         }
     }
 }

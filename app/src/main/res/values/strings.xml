@@ -135,4 +135,10 @@
     <string name="check_nothing_due">You are at %1$s, but none of its alarms rings in the next %2$d hours.</string>
     <string name="check_already_done">Nothing new: the alarms of this place are already on or skipped.</string>
     <string name="check_proposed">Suggestions sent: %1$d</string>
+    <string name="settings_location_title">Location</string>
+    <string name="settings_location_always">Allowed all the time: suggestions work with the app closed.</string>
+    <string name="settings_location_foreground">Allowed only while the app is open: suggestions arrive only if you open it. Choose "Allow all the time".</string>
+    <string name="settings_location_approximate">Approximate only: place suggestions need precise location.</string>
+    <string name="settings_location_none">Not allowed: no place suggestions.</string>
+    <string name="settings_app_permissions">App permissions</string>
 </resources>

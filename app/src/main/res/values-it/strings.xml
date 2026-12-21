@@ -135,4 +135,10 @@
     <string name="check_nothing_due">Sei a %1$s, ma nessuna sua sveglia suona nelle prossime %2$d ore.</string>
     <string name="check_already_done">Niente di nuovo: le sveglie di questo luogo sono già attive o saltate.</string>
     <string name="check_proposed">Proposte inviate: %1$d</string>
+    <string name="settings_location_title">Posizione</string>
+    <string name="settings_location_always">Consentita sempre: le proposte funzionano anche con l\'app chiusa.</string>
+    <string name="settings_location_foreground">Consentita solo con l\'app aperta: le proposte arrivano solo se la apri. Scegli "Consenti sempre".</string>
+    <string name="settings_location_approximate">Solo approssimativa: le proposte richiedono la posizione precisa.</string>
+    <string name="settings_location_none">Non consentita: nessuna proposta per luogo.</string>
+    <string name="settings_app_permissions">Permessi dell\'app</string>
 </resources>
