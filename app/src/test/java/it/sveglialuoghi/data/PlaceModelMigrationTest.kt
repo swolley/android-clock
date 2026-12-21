@@ -40,24 +40,32 @@ class PlaceModelMigrationTest {
     }
 
     @Test
-    fun unlinked_alarms_are_untouched_but_lose_armed_ring() = runTest {
+    fun unlinked_alarms_keep_their_switch_and_lose_armed_ring() = runTest {
         oldVersion()
         val on = env.repo.upsert(env.alarm(7, 0, Repeat.Daily))
         val off = env.repo.upsert(env.alarm(8, 0, Repeat.Weekdays).copy(enabled = false, armedRing = past))
+        val armedOff = env.repo.upsert(env.alarm(9, 0, Repeat.Weekdays).copy(enabled = false, armedRing = future))
         PlaceModelMigration.ensure(env.repo, env.settings, env.clock.instant())
         assertEquals(env.alarm(7, 0, Repeat.Daily).copy(id = on), env.repo.get(on))
         assertEquals(env.alarm(8, 0, Repeat.Weekdays).copy(id = off, enabled = false), env.repo.get(off))
+        // Its switch showed on through the armed ring still to come.
+        assertEquals(env.alarm(9, 0, Repeat.Weekdays).copy(id = armedOff, enabled = true), env.repo.get(armedOff))
     }
 
     @Test
-    fun on_demand_becomes_daily_and_off() = runTest {
+    fun on_demand_becomes_daily_on_only_if_armed_ahead() = runTest {
         oldVersion()
-        val id = env.repo.upsert(env.alarm(7, 0, Repeat.OnDemand).copy(armedRing = future))
+        val armed = env.repo.upsert(env.alarm(7, 0, Repeat.OnDemand).copy(armedRing = future))
+        val rang = env.repo.upsert(env.alarm(8, 0, Repeat.OnDemand).copy(armedRing = past))
+        val never = env.repo.upsert(env.alarm(9, 0, Repeat.OnDemand))
         PlaceModelMigration.ensure(env.repo, env.settings, env.clock.instant())
-        val after = env.repo.get(id)!!
-        assertEquals(Repeat.Daily, after.repeat)
-        assertFalse(after.enabled)
-        assertNull(after.armedRing)
+        for (id in listOf(armed, rang, never)) {
+            assertEquals(Repeat.Daily, env.repo.get(id)!!.repeat)
+            assertNull(env.repo.get(id)!!.armedRing)
+        }
+        assertTrue(env.repo.get(armed)!!.enabled)
+        assertFalse(env.repo.get(rang)!!.enabled)
+        assertFalse(env.repo.get(never)!!.enabled)
     }
 
     @Test
@@ -96,11 +104,23 @@ class PlaceModelMigrationTest {
     }
 
     @Test
-    fun failure_leaves_flag_unset_and_does_not_throw() = runTest {
+    fun flag_is_set_before_the_rows_so_a_failure_never_runs_it_twice() = runTest {
         oldVersion()
         env.repo.upsert(env.alarm(7, 0, Repeat.Daily).copy(placeId = 1, armedRing = future))
-        env.close() // The database is closed: the transaction fails.
+        env.close() // The database is closed: the transaction fails, as a whole.
+        PlaceModelMigration.ensure(env.repo, env.settings, env.clock.instant()) // does not throw
+        // Never retried: a second run would switch off alarms turned on since.
+        assertTrue(env.settings.current().placeModelV2Done)
+    }
+
+    @Test
+    fun rerun_after_the_user_turned_alarms_on_changes_nothing() = runTest {
+        oldVersion()
+        val id = env.repo.upsert(env.alarm(7, 0, Repeat.Daily).copy(placeId = 1))
         PlaceModelMigration.ensure(env.repo, env.settings, env.clock.instant())
-        assertFalse(env.settings.current().placeModelV2Done)
+        assertFalse(env.repo.get(id)!!.enabled)
+        env.repo.update(id) { it.copy(enabled = true) } // the user turns it on
+        PlaceModelMigration.ensure(env.repo, env.settings, env.clock.instant())
+        assertTrue(env.repo.get(id)!!.enabled)
     }
 }
