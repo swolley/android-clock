@@ -36,7 +36,8 @@ object NoOpProposalNotifier : ProposalNotifier {
     override fun show(p: Proposal) = Unit
 }
 
-const val PROPOSALS_CHANNEL = "proposte"
+const val PROPOSALS_CHANNEL = "proposte_v2"
+private const val OLD_PROPOSALS_CHANNEL = "proposte"
 const val PROPOSALS_SILENT_CHANNEL = "proposte_silenziose"
 
 /** Tag of every proposal notification, so alarm-id notification ids never clash with the app's others. */
@@ -45,8 +46,13 @@ private const val NOTIFICATION_TAG = "proposta"
 /** Creates (or renames, after a language change) the two proposal channels. Touches no storage. */
 fun ensureProposalChannels(context: Context) {
     val nm = context.getSystemService(NotificationManager::class.java) ?: return
+    // The first channel was only default importance and could not be changed afterwards.
+    nm.deleteNotificationChannel(OLD_PROPOSALS_CHANNEL)
     nm.createNotificationChannel(
-        NotificationChannel(PROPOSALS_CHANNEL, context.getString(R.string.channel_proposals), NotificationManager.IMPORTANCE_DEFAULT),
+        NotificationChannel(PROPOSALS_CHANNEL, context.getString(R.string.channel_proposals), NotificationManager.IMPORTANCE_HIGH).apply {
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 250, 150, 250)
+        },
     )
     nm.createNotificationChannel(
         NotificationChannel(
@@ -135,17 +141,22 @@ class AndroidProposalNotifier(context: Context, private val clock: Clock) : Prop
             PendingIntent.getActivity(c, requestCode, ConflictActivity.intent(c, alarmId, placeId, ringInstant, p.conflicts), FLAGS)
         }
         val other = PendingIntent.getActivity(c, requestCode, otherIntent(c, alarmId, ringInstant), FLAGS)
+        val conflictIntent = if (p.conflicts.isEmpty()) null else ConflictActivity.intent(c, alarmId, placeId, ringInstant, p.conflicts)
+        val title = c.getString(R.string.proposal_title, name, time)
         val open = PendingIntent.getActivity(
-            c, requestCode, Intent(c, MainActivity::class.java).setData(proposalUri(alarmId, ringInstant, "open")), FLAGS,
+            c, requestCode,
+            ProposalActivity.intent(c, alarmId, placeId, ringInstant, title, bigText, conflictIntent, otherIntent(c, alarmId, ringInstant)),
+            FLAGS,
         )
 
         val notification = NotificationCompat.Builder(c, if (isQuietHours(now.toLocalTime())) PROPOSALS_SILENT_CHANNEL else PROPOSALS_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_alarm)
-            .setContentTitle(c.getString(R.string.proposal_title, name, time))
+            .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
             .setTimeoutAfter(untilRing.toMillis())
             .setContentIntent(open)
             .addAction(0, c.getString(R.string.action_dismiss), dismiss)

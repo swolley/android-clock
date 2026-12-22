@@ -57,7 +57,17 @@ class ProposalNotifierTest {
         val silent = nm.getNotificationChannel(PROPOSALS_SILENT_CHANNEL)
         assertNull(silent.sound)
         assertFalse(silent.shouldVibrate())
-        assertEquals(NotificationManager.IMPORTANCE_DEFAULT, nm.getNotificationChannel(PROPOSALS_CHANNEL).importance)
+        val loud = nm.getNotificationChannel(PROPOSALS_CHANNEL)
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, loud.importance)
+        assertTrue(loud.shouldVibrate())
+        assertNull(nm.getNotificationChannel("proposte"))
+    }
+
+    @Test
+    fun tapping_the_notification_opens_the_proposal() {
+        AndroidProposalNotifier(env.context, at(20, 0)).show(Proposal(alarm, place, tomorrowAt7(), emptyList()))
+        val shadow = org.robolectric.Shadows.shadowOf(posted().contentIntent)
+        assertEquals(ProposalActivity::class.java.name, shadow.savedIntent.component?.className)
     }
 
     @Test

@@ -102,6 +102,14 @@
             </intent-filter>
         </receiver>
 
+        <!-- A tap on a proposal notification: the proposal with its choices. Our notification only. -->
+        <activity
+            android:name=".proposal.ProposalActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Sveglia.Translucent" />
+
         <!-- Conflict questions after "Set" on a proposal; reached only from our notification. -->
         <activity
             android:name=".proposal.ConflictActivity"
