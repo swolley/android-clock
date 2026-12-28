@@ -31,6 +31,7 @@ object UpcomingAlarms {
     private const val TAG = "UpcomingAlarms"
     private const val NOTIFICATION_TAG = "upcoming"
     private const val CHANNEL = "upcoming"
+    private const val WINDOW_MILLIS = 10 * 60_000L
 
     fun update(context: Context, alarms: List<Alarm>, now: ZonedDateTime) {
         try {
@@ -42,9 +43,11 @@ object UpcomingAlarms {
                     ring == null || showAt == null || lead <= 0 -> cancel(context, alarm.id)
                     showAt.isAfter(now) -> {
                         cancel(context, alarm.id)
-                        // Without waking the phone: seen as soon as the user picks it up.
-                        context.getSystemService(AlarmManager::class.java)
-                            .set(AlarmManager.RTC, showAt.toInstant().toEpochMilli(), UpcomingReceiver.show(context, alarm.id))
+                        // Without waking the phone: seen as soon as the user picks it up. The window
+                        // keeps the system from putting it off until after the ring.
+                        context.getSystemService(AlarmManager::class.java).setWindow(
+                            AlarmManager.RTC, showAt.toInstant().toEpochMilli(), WINDOW_MILLIS, UpcomingReceiver.show(context, alarm.id),
+                        )
                     }
                     else -> notify(context, alarm, ring)
                 }

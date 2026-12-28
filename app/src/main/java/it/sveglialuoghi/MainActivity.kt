@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import it.sveglialuoghi.ui.HomeTab
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
@@ -54,10 +55,19 @@ class MainActivity : ComponentActivity() {
     private fun registerAlarmsAgain() {
         val app = applicationContext
         ServiceLocator.appScope().launch {
-            AlarmScheduler.rescheduleCachedSnoozes(app, ServiceLocator.clock().millis())
-            ServiceLocator.scheduler(app).rescheduleAll()
-            ServiceLocator.timers(app).sync()
-            ServiceLocator.stopwatch(app).sync()
+            // Each on its own: one that fails must not leave the others unregistered.
+            step { AlarmScheduler.rescheduleCachedSnoozes(app, ServiceLocator.clock().millis()) }
+            step { ServiceLocator.scheduler(app).rescheduleAll() }
+            step { ServiceLocator.timers(app).sync() }
+            step { ServiceLocator.stopwatch(app).sync() }
+        }
+    }
+
+    private suspend fun step(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: Exception) {
+            Log.e("MainActivity", "Could not register everything again", e)
         }
     }
 

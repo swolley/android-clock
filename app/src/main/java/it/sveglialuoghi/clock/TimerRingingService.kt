@@ -63,6 +63,8 @@ class TimerRingingService : Service() {
             observe()
         }
         TimerReceiverWakeLock.release()
+        // Stopped before this start arrived.
+        if (expired.isEmpty()) stopSelf(startId)
         return START_STICKY
     }
 
@@ -73,6 +75,8 @@ class TimerRingingService : Service() {
                 timers.filter { it.state == TimerState.EXPIRED } to (alarm != null)
             }.distinctUntilChanged().collect { (timers, alarmRinging) ->
                 if (timers.isEmpty()) {
+                    // A newer start may keep the service alive: it must be silent all the same.
+                    silence()
                     stopSelf(lastStartId)
                     return@collect
                 }

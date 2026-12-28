@@ -12,7 +12,8 @@ Punti minori emersi nelle revisioni e lasciati per dopo.
 - Apertura dell'app e "Annulla rinvio" nello stesso istante: il rinvio può suonare una volta.
 - Timer su Android 11 e precedenti: a telefono fermo da tempo il sistema può ritardare il secondo di due timer vicini, fino a 9 minuti.
 - Timer: se il telefono si riavvia con l'ora sbagliata, il tempo rimasto è sbagliato.
-- La notifica prima dello squillo non sveglia il telefono: compare quando lo usi. Dopo un riavvio serve lo sblocco.
+- Timer scaduto proprio durante il riavvio su Android 15 o più recente: da provare sul telefono.
+- La notifica prima dello squillo può arrivare fino a 10 minuti dopo l'ora scelta e non sveglia il telefono: compare quando lo usi. Dopo un riavvio serve lo sblocco.
 
 ## Interfaccia
 - Il widget mostra solo la prima città dell'elenco.

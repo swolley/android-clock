@@ -121,6 +121,16 @@ class RingingActivity : ComponentActivity() {
         }
     }
 
+    /** Reused by the fallback notification of a later alarm: that one's ringing must start too. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_START_SERVICE, false)) {
+            mustStartService = true
+            serviceSeen = false
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         if (!mustStartService) return

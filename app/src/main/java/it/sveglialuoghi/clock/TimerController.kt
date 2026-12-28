@@ -60,7 +60,7 @@ class TimerController(
     /**
      * Counts every timer from now and registers its alarm and notification again: after a boot, an
      * update, a force stop or a change of the phone's time. A timer that ended more than
-     * [MISSED_AFTER_MILLIS] ago is only shown as expired; one that just ended still rings.
+     * [MISSED_AFTER_MILLIS] ago with the phone off is only shown as expired; any other overdue one rings now.
      */
     fun sync() = synchronized(LOCK) {
         val moment = now()
@@ -69,7 +69,8 @@ class TimerController(
                 if (timer.state == TimerState.PAUSED) TimerNotifications.show(context, timer, moment)
                 continue
             }
-            val missed = timer.state == TimerState.RUNNING && timer.remaining(moment) < -MISSED_AFTER_MILLIS
+            val wasOff = timer.since.boot != moment.boot
+            val missed = wasOff && timer.state == TimerState.RUNNING && timer.remaining(moment) < -MISSED_AFTER_MILLIS
             change(timer.id) { t -> t.rebased(moment).let { if (missed) it.expiredIfDue(moment) else it } }
         }
     }

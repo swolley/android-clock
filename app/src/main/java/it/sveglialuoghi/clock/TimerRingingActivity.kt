@@ -1,7 +1,6 @@
 package it.sveglialuoghi.clock
 
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import android.content.Context
 import android.content.Intent
@@ -48,6 +47,7 @@ import it.sveglialuoghi.ui.theme.SvegliaTheme
 /** The expired timers over the lock screen. Closes when none is left. */
 class TimerRingingActivity : ComponentActivity() {
     private var mustStartService = false
+    private var rang by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,7 +68,6 @@ class TimerRingingActivity : ComponentActivity() {
                 val expired = timers.filter { it.state == TimerState.EXPIRED }
                 // Also when the ringing ends by itself: this screen keeps the display on.
                 val ringing by TimerRingingService.ringing.collectAsState()
-                var rang by remember { mutableStateOf(false) }
                 LaunchedEffect(ringing) { if (ringing) rang = true else if (rang) finish() }
                 LaunchedEffect(expired.isEmpty()) { if (expired.isEmpty()) finish() }
                 ExpiredTimers(
@@ -77,6 +76,16 @@ class TimerRingingActivity : ComponentActivity() {
                     onPlusMinute = { ServiceLocator.timers(this).plusMinute(it) },
                 )
             }
+        }
+    }
+
+    /** Reused by the fallback notification of a later timer: that one's ringing must start too. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_START_SERVICE, false)) {
+            mustStartService = true
+            rang = false
         }
     }
 

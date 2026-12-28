@@ -104,6 +104,27 @@ class TimerControllerTest {
         assertEquals(listOf(10_000L), alarmTimes())
     }
 
+    @Test fun lateWithThePhoneOnStillRings() {
+        val id = timers.create(60_000)
+        pass(600_000)
+        timers.sync()
+        assertEquals(TimerState.RUNNING, timer(id).state)
+        assertTrue(alarmTimes().single() < now.elapsed)
+        assertTrue(timers.onAlarm(id))
+    }
+
+    @Test fun stoppedJustBeforeAnotherStartIsSilent() {
+        val id = timers.create(1_000)
+        pass(2_000); timers.onAlarm(id)
+        val service = Robolectric.buildService(TimerRingingService::class.java, Intent()).create().startCommand(0, 1)
+        timers.stopExpired()
+        service.startCommand(0, 2)
+        ShadowLooper.idleMainLooper()
+        assertTrue(shadowOf(service.get()).isStoppedBySelf)
+        assertEquals(2, shadowOf(service.get()).stopSelfId)
+        service.destroy()
+    }
+
     @Test fun expiryStartsTheServiceAndARefusalPostsTheFallback() {
         val locator = ServiceLocator.timers(env.context)
         val id = locator.create(1_000)
