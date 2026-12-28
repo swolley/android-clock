@@ -10,6 +10,7 @@
 - Sveglie collegate a un luogo: accese o spente come ogni sveglia, suonano nei loro giorni. Quando sei in un luogo e una sua sveglia è spenta, l'app propone di attivarla (notifica a tre pulsanti, gestione dei conflitti con le sveglie di altri luoghi).
 - "Salta la prossima sveglia" dal menu di ogni sveglia che si ripete, come nella sveglia nativa.
 - Orologio mondiale con ricerca delle città offline, orologio di casa e widget con doppio orologio.
+- Orologio digitale o analogico, e salvaschermo per quando il telefono è in carica.
 - Timer: più di uno insieme, con nome, notifica e +1 minuto. Suonano anche dopo un riavvio. "Metti un timer di 10 minuti" con Google Assistant.
 - Cronometro con giri e comandi nella notifica.
 - Notifica prima dello squillo, per saltare solo quello.
@@ -26,6 +27,8 @@ scripts/build-release.sh          # APK firmato (crea release.jks e keystore.pro
 ```
 
 L'APK firmato si trova in `app/build/outputs/apk/release/app-release.apk`.
+
+Le versioni firmate vengono pubblicate da GitHub: vedi [docs/BUILD-AUTOMATICA.md](docs/BUILD-AUTOMATICA.md). Le modifiche di ogni versione sono in [CHANGELOG.md](CHANGELOG.md).
 
 ## Prova sul telefono
 

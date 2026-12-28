@@ -6,7 +6,7 @@ Guida per installare l'app sul telefono (OnePlus) e verificare che le sveglie su
 
 ## 1. Installare l'APK
 
-1. Copia il file `app-release.apk` sul telefono (cavo USB, Drive, messaggio a te stesso...).
+1. Dal telefono scarica l'APK dalle [Release](https://github.com/swolley/android-clock/releases), oppure copia `app-release.apk` sul telefono (cavo USB, Drive, messaggio a te stesso...).
 2. Aprilo dal gestore file. Il telefono chiederà di consentire l'installazione da questa fonte: tocca **Impostazioni** e attiva **Consenti da questa fonte** (su OxygenOS: Impostazioni > App > Gestione app speciali > Installa app sconosciute, poi scegli l'app da cui hai aperto il file).
 3. Torna indietro e tocca **Installa**. Se compare un avviso di Play Protect, scegli **Installa comunque**: l'app non è sul Play Store.
 
@@ -44,6 +44,7 @@ Segna ogni prova quando il risultato corrisponde.
 - [ ] **Notifica prima dello squillo.** Crea una sveglia giornaliera tra un'ora. *Atteso:* arriva una notifica silenziosa. "Salta questo squillo" salta solo quello: la sveglia resta accesa per il giorno dopo.
 - [ ] **Pulsanti e tasti volume.** Nelle impostazioni scegli "Pulsanti" e "Posticipano", poi usa la sveglia di prova. *Atteso:* due pulsanti grandi. Un tasto volume posticipa.
 - [ ] **Widget.** Aggiungi una città, poi il widget "Doppio orologio" alla schermata Home. *Atteso:* mostra l'ora di qui e della città.
+- [ ] **Salvaschermo.** In Impostazioni > Salvaschermo tocca "Attiva nelle impostazioni del telefono" e scegli questa app. Metti il telefono in carica e aspetta che lo schermo si spenga. *Atteso:* ora su fondo nero, che si sposta ogni minuto. Con una sveglia di prova in arrivo, il salvaschermo si chiude e compare la sveglia.
 - [ ] **Cambio lingua.** Imposta il telefono in inglese (Impostazioni > Sistema > Lingue) e riapri l'app. *Atteso:* testi e pulsanti passano in inglese; rimettendo l'italiano tornano in italiano.
 
 Se una prova fallisce, annota quale e che modello/versione di Android hai, poi riprova dopo aver ricontrollato i permessi del punto 2.

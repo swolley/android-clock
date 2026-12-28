@@ -215,4 +215,13 @@
     <string name="widget_name">Dual clock</string>
     <string name="widget_here">Here</string>
     <string name="widget_date_format">EEE, MMM d</string>
+    <string name="settings_clock_style">Style</string>
+    <string name="style_digital">Digital</string>
+    <string name="style_analog">Analog</string>
+    <string name="screensaver">Screensaver</string>
+    <string name="screensaver_night">Night mode</string>
+    <string name="screensaver_show">Show it now</string>
+    <string name="screensaver_enable">Turn on in the phone settings</string>
+    <string name="screensaver_enable_hint">Choose this app and when to start, for example while charging.</string>
+    <string name="app_version">Version %1$s</string>
 </resources>

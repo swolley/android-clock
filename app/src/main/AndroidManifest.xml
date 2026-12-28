@@ -122,6 +122,22 @@
             android:launchMode="singleInstance"
             android:taskAffinity="" />
 
+        <!-- Screensaver: started by the system while charging, or from the settings of the app. -->
+        <service
+            android:name=".clock.ScreensaverService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+        <activity
+            android:name=".clock.ScreensaverActivity"
+            android:excludeFromRecents="true"
+            android:exported="false" />
+
         <!-- Home screen widget: the time here and in another city. -->
         <receiver
             android:name=".clock.DualClockWidget"

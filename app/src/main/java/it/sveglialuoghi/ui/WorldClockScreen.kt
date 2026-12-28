@@ -1,5 +1,6 @@
 package it.sveglialuoghi.ui
 
+import androidx.compose.foundation.layout.size
 import android.content.Context
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
@@ -80,7 +81,7 @@ fun WorldClockScreen(onAdd: () -> Unit, onPlaces: () -> Unit, onSettings: () -> 
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { LocalTime(at.atZone(here), options.showSeconds) }
+            item { LocalTime(at.atZone(here), options.showSeconds, options.analogClock) }
             home?.let { city ->
                 if (zoneDifference(at, here, city.zone).minutes != 0) {
                     item { CityCard(city, at, here, note = stringResource(R.string.home_clock), menu = {}) }
@@ -106,16 +107,20 @@ private fun List<String>.swapped(a: String, b: String): List<String> {
 }
 
 @Composable
-private fun LocalTime(now: ZonedDateTime, seconds: Boolean) {
+private fun LocalTime(now: ZonedDateTime, seconds: Boolean, analog: Boolean) {
     val context = LocalContext.current
     Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (analog) {
+            AnalogClock(now, seconds, Modifier.padding(bottom = 16.dp).size(220.dp))
+        } else {
+            Text(
+                clockText(context, now, seconds),
+                style = if (seconds) MaterialTheme.typography.displayMedium else MaterialTheme.typography.displayLarge,
+                textAlign = TextAlign.Center,
+            )
+        }
         Text(
-            clockText(context, now, seconds),
-            style = if (seconds) MaterialTheme.typography.displayMedium else MaterialTheme.typography.displayLarge,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            now.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(context.appLocale(), "EEEEdMMMM"), context.appLocale())),
+            dateText(context, now),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -161,11 +166,15 @@ private fun CityMenu(city: City, onUp: (() -> Unit)?, onDown: (() -> Unit)?, onR
 }
 
 /** Time of day in the phone's 12 or 24 hour format, with seconds if asked. */
-private fun clockText(context: Context, time: ZonedDateTime, seconds: Boolean): String {
+internal fun clockText(context: Context, time: ZonedDateTime, seconds: Boolean): String {
     if (!seconds) return formatTime(context, time.hour, time.minute)
     val skeleton = if (DateFormat.is24HourFormat(context)) "Hms" else "hms"
     return time.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(context.appLocale(), skeleton).asJavaPattern(), context.appLocale()))
 }
+
+/** Weekday, day and month, in full. */
+internal fun dateText(context: Context, time: ZonedDateTime): String =
+    time.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(context.appLocale(), "EEEEdMMMM"), context.appLocale()))
 
 /** Newer Android patterns may use "b" or "B" for the day period, which java.time before Android 14 rejects. */
 private fun String.asJavaPattern() = replace('b', 'a').replace('B', 'a')

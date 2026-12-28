@@ -37,6 +37,11 @@ data class ClockOptions(
     val timerSound: String? = null,
     val timerVibrate: Boolean = true,
     val timerGradual: Boolean = false,
+    /** Hands instead of figures in the clock tab. */
+    val analogClock: Boolean = false,
+    val screensaverAnalog: Boolean = false,
+    /** A very dim screensaver, for a dark room. */
+    val screensaverNight: Boolean = true,
 )
 
 /**
@@ -80,6 +85,9 @@ class ClockStore(context: Context) {
             .put("timerSound", it.timerSound)
             .put("timerVibrate", it.timerVibrate)
             .put("timerGradual", it.timerGradual)
+            .put("analogClock", it.analogClock)
+            .put("screensaverAnalog", it.screensaverAnalog)
+            .put("screensaverNight", it.screensaverNight)
     }
 
     @Synchronized
@@ -135,6 +143,9 @@ class ClockStore(context: Context) {
             timerSound = text("timerSound"),
             timerVibrate = o.optBoolean("timerVibrate", d.timerVibrate),
             timerGradual = o.optBoolean("timerGradual", d.timerGradual),
+            analogClock = o.optBoolean("analogClock", d.analogClock),
+            screensaverAnalog = o.optBoolean("screensaverAnalog", d.screensaverAnalog),
+            screensaverNight = o.optBoolean("screensaverNight", d.screensaverNight),
         )
     }
 
