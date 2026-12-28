@@ -1,5 +1,7 @@
 package it.sveglialuoghi.alarm
 
+import it.sveglialuoghi.domain.countdownText
+import it.sveglialuoghi.ui.HomeTab
 import android.content.Intent
 import android.os.Bundle
 import android.provider.AlarmClock
@@ -27,13 +29,19 @@ import kotlinx.coroutines.launch
 /**
  * Entry point for other apps and the assistant: [AlarmClock.ACTION_SET_ALARM] saves an alarm
  * (silently with EXTRA_SKIP_UI, otherwise through the prefilled edit screen) and
- * [AlarmClock.ACTION_SHOW_ALARMS] opens the list. No permission is required on purpose.
+ * [AlarmClock.ACTION_SHOW_ALARMS] opens the list. The same for timers with
+ * [AlarmClock.ACTION_SET_TIMER] and [AlarmClock.ACTION_SHOW_TIMERS]. No permission is required on purpose.
  */
 class SetAlarmActivity : ComponentActivity() {
     private val viewModel: AlarmListViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent.action == AlarmClock.ACTION_SET_TIMER || intent.action == AlarmClock.ACTION_SHOW_TIMERS) {
+            handleTimer()
+            finish()
+            return
+        }
         if (intent.action != AlarmClock.ACTION_SET_ALARM) {
             startActivity(Intent(this, MainActivity::class.java))
             finish()
@@ -70,6 +78,18 @@ class SetAlarmActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    /** Starts the requested timer; without a usable length, or without EXTRA_SKIP_UI, the timer tab opens. */
+    private fun handleTimer() {
+        val length = if (intent.action == AlarmClock.ACTION_SET_TIMER) parseSetTimer(intent) else null
+        if (length != null) {
+            ServiceLocator.timers(this).create(length, intent.getStringExtra(AlarmClock.EXTRA_MESSAGE).orEmpty())
+            Toast.makeText(this, getString(R.string.timer_set_toast, countdownText(length)), Toast.LENGTH_SHORT).show()
+        }
+        if (length == null || !intent.getBooleanExtra(AlarmClock.EXTRA_SKIP_UI, false)) {
+            startActivity(MainActivity.tabIntent(this, HomeTab.TIMER))
         }
     }
 

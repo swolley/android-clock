@@ -1,13 +1,19 @@
 package it.sveglialuoghi
 
 import android.content.Context
+import android.os.SystemClock
+import android.provider.Settings.Global
 import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.room.Room
 import it.sveglialuoghi.alarm.AlarmScheduler
+import it.sveglialuoghi.clock.StopwatchController
+import it.sveglialuoghi.clock.TimerController
 import it.sveglialuoghi.data.AlarmRepository
 import it.sveglialuoghi.data.AppDatabase
+import it.sveglialuoghi.data.ClockStore
 import it.sveglialuoghi.data.SettingsStore
+import it.sveglialuoghi.domain.Moment
 import it.sveglialuoghi.location.FusedLocationSource
 import it.sveglialuoghi.location.LocationSource
 import it.sveglialuoghi.proposal.AndroidProposalNotifier
@@ -22,6 +28,7 @@ import java.time.Clock
 object ServiceLocator {
     @Volatile private var repository: AlarmRepository? = null
     @Volatile private var settings: SettingsStore? = null
+    @Volatile private var clockStore: ClockStore? = null
     @Volatile private var clockOverride: Clock? = null
 
     private val appScope = CoroutineScope(
@@ -40,6 +47,22 @@ object ServiceLocator {
     fun settings(context: Context): SettingsStore = settings ?: synchronized(this) {
         settings ?: SettingsStore(context.applicationContext).also { settings = it }
     }
+
+    /** Timers, stopwatch, cities and options. Safe before the first unlock. */
+    fun clockStore(context: Context): ClockStore = clockStore ?: synchronized(this) {
+        clockStore ?: ClockStore(context.applicationContext).also { clockStore = it }
+    }
+
+    fun timers(context: Context) = TimerController(context.applicationContext, clockStore(context)) { moment(context) }
+
+    fun stopwatch(context: Context) = StopwatchController(context.applicationContext, clockStore(context)) { moment(context) }
+
+    /** Now, on both clocks. */
+    fun moment(context: Context) = Moment(
+        elapsed = SystemClock.elapsedRealtime(),
+        wall = clock().millis(),
+        boot = Global.getInt(context.contentResolver, Global.BOOT_COUNT, 0),
+    )
 
     /**
      * A new scheduler per call: it holds no state, and a fresh system clock picks up the
@@ -79,6 +102,7 @@ object ServiceLocator {
     fun resetForTest() = synchronized(this) {
         repository = null
         settings = null
+        clockStore = null
         clockOverride = null
         locationSourceOverride = null
         proposalNotifierOverride = null

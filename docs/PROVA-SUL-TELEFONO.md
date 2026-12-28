@@ -36,6 +36,14 @@ Segna ogni prova quando il risultato corrisponde.
 - [ ] **Finestra di conflitto.** Con una sveglia già accesa, accetta una proposta troppo vicina, oppure una proposta mentre è accesa la sveglia di un altro luogo. *Atteso:* compare una finestra che chiede se disattivare l'altra; la sveglia proposta viene accesa in ogni caso.
 - [ ] **Due sveglie settimanali di luoghi diversi.** Due sveglie con gli stessi giorni, una per casa e una per un altro luogo; accendi quella di casa. La sera, nell'altro luogo, conferma la proposta e disattiva quella di casa nella finestra di conflitto. *Atteso:* al mattino suona la sveglia confermata; dopo il suono è **ancora accesa** nella lista, e il giorno dopo suona di nuovo senza nuova conferma. Tornato a casa, la sera arriva la proposta per quella di casa.
 - [ ] **Salta la prossima sveglia.** Su una sveglia giornaliera accesa apri il menu (tre puntini) e scegli "Salta la prossima sveglia". *Atteso:* la scheda mostra "Saltata: <giorno> <ora>" e la prossima sveglia in alto passa al giorno dopo; quel giorno non suona, il giorno successivo suona normalmente. "Annulla salto" la rimette.
+- [ ] **Timer con schermo bloccato.** Avvia un timer di 1 minuto, chiudi l'app e blocca lo schermo. *Atteso:* suona a schermo intero. "Ferma" lo azzera, "+1 min" lo fa ripartire.
+- [ ] **Timer dopo il riavvio.** Avvia un timer di 5 minuti e riavvia senza sbloccare. *Atteso:* suona alla fine.
+- [ ] **Timer e sveglia insieme.** Fai finire un timer mentre suona la sveglia di prova. *Atteso:* si sente e si vede solo la sveglia. Fermata quella, suona il timer.
+- [ ] **Google Assistant e timer.** Di' "metti un timer di 10 minuti". *Atteso:* il timer compare in questa app.
+- [ ] **Cronometro.** Avvialo, chiudi l'app e usa Giro e Pausa dalla notifica. *Atteso:* i giri compaiono nell'app.
+- [ ] **Notifica prima dello squillo.** Crea una sveglia giornaliera tra un'ora. *Atteso:* arriva una notifica silenziosa. "Salta questo squillo" salta solo quello: la sveglia resta accesa per il giorno dopo.
+- [ ] **Pulsanti e tasti volume.** Nelle impostazioni scegli "Pulsanti" e "Posticipano", poi usa la sveglia di prova. *Atteso:* due pulsanti grandi. Un tasto volume posticipa.
+- [ ] **Widget.** Aggiungi una città, poi il widget "Doppio orologio" alla schermata Home. *Atteso:* mostra l'ora di qui e della città.
 - [ ] **Cambio lingua.** Imposta il telefono in inglese (Impostazioni > Sistema > Lingue) e riapri l'app. *Atteso:* testi e pulsanti passano in inglese; rimettendo l'italiano tornano in italiano.
 
 Se una prova fallisce, annota quale e che modello/versione di Android hai, poi riprova dopo aver ricontrollato i permessi del punto 2.

@@ -9,6 +9,11 @@
 - Luoghi su mappa, con controlli della posizione in background.
 - Sveglie collegate a un luogo: accese o spente come ogni sveglia, suonano nei loro giorni. Quando sei in un luogo e una sua sveglia è spenta, l'app propone di attivarla (notifica a tre pulsanti, gestione dei conflitti con le sveglie di altri luoghi).
 - "Salta la prossima sveglia" dal menu di ogni sveglia che si ripete, come nella sveglia nativa.
+- Orologio mondiale con ricerca delle città offline, orologio di casa e widget con doppio orologio.
+- Timer: più di uno insieme, con nome, notifica e +1 minuto. Suonano anche dopo un riavvio. "Metti un timer di 10 minuti" con Google Assistant.
+- Cronometro con giri e comandi nella notifica.
+- Notifica prima dello squillo, per saltare solo quello.
+- Opzioni: durata dello squillo, gesto o pulsanti per fermare, tasti volume, volume, primo giorno della settimana, suoneria dei timer.
 - Onboarding, banner rosso se manca un permesso importante, sveglia di prova tra 1 minuto.
 - Lingua: segue quella del telefono (inglese di base, italiano incluso).
 

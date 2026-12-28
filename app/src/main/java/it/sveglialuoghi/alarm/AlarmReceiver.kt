@@ -154,14 +154,19 @@ class AlarmReceiver : BroadcastReceiver() {
 }
 
 /** Keeps the CPU awake between the alarm broadcast and the ringing service taking its own lock. */
-internal object ReceiverWakeLock {
+internal object ReceiverWakeLock : HandoffWakeLock("sveglialuoghi:receiver")
+
+/** The timers' own lock, so releasing it never lets go of an alarm's. */
+internal object TimerReceiverWakeLock : HandoffWakeLock("sveglialuoghi:timer_receiver")
+
+internal open class HandoffWakeLock(private val tag: String) {
     private var lock: PowerManager.WakeLock? = null
 
     @Synchronized
     fun acquire(context: Context) {
         if (lock?.isHeld == true) return
         lock = context.getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sveglialuoghi:receiver")
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, tag)
             .apply { acquire(60_000L) }
     }
 

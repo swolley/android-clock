@@ -76,6 +76,7 @@ class RescheduleReceiver : BroadcastReceiver() {
         suspend fun handle(context: Context, action: String) {
             if (action !in ACTIONS) return
             val nowMillis = ServiceLocator.clock().millis()
+            syncClock(context)
             if (!context.isUserUnlocked()) {
                 AlarmScheduler.scheduleFromCache(context, nowMillis)
                 return
@@ -99,6 +100,16 @@ class RescheduleReceiver : BroadcastReceiver() {
                 proposalSync(context)
             } catch (e: Exception) {
                 Log.e(TAG, "Proposal checks setup failed after $action", e)
+            }
+        }
+
+        /** Timers and stopwatch, before the first unlock too. A failure must not touch the alarms. */
+        private fun syncClock(context: Context) {
+            try {
+                ServiceLocator.timers(context).sync()
+                ServiceLocator.stopwatch(context).sync()
+            } catch (e: Exception) {
+                Log.e(TAG, "Timers could not be restored", e)
             }
         }
 

@@ -8,4 +8,5 @@
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowAnimationStyle">@null</item>
     </style>
+    <style name="Theme.SvegliaWidget" parent="@android:style/Theme.DeviceDefault.Light" />
 </resources>

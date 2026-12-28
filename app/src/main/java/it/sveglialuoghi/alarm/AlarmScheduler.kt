@@ -42,7 +42,8 @@ class AlarmScheduler(
         PlaceModelMigration.ensure(repo, settings, clock.instant())
         val now = ZonedDateTime.now(clock)
         val cached = mutableListOf<CachedRing>()
-        for (alarm in repo.allAlarms()) {
+        val alarms = repo.allAlarms()
+        for (alarm in alarms) {
             // One bad alarm must not stop the others from being scheduled.
             try {
                 val ring = nextRing(alarm, now)?.toInstant()
@@ -57,6 +58,8 @@ class AlarmScheduler(
             }
         }
         cache.write(cached)
+        // Last, and never in the way of a ring.
+        UpcomingAlarms.update(context, alarms, now)
     }
 
     /**
@@ -77,6 +80,7 @@ class AlarmScheduler(
         cancelRequest(context, requestCode(alarmId, snoozed = false))
         cancelSnoozeLocked(context, alarmId)
         cache.remove(alarmId)
+        UpcomingAlarms.cancel(context, alarmId)
     }
 
     /** Cancels the pending snooze of [alarmId], if any. For switching off or editing an alarm. */

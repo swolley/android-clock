@@ -36,7 +36,6 @@ import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -78,7 +77,6 @@ fun AlarmListScreen(
     val scope = rememberCoroutineScope()
     val deletedText = stringResource(R.string.alarm_deleted)
     val undoText = stringResource(R.string.undo)
-    var menuOpen by remember { mutableStateOf(false) }
     val checking by viewModel.checking.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LaunchedEffect(viewModel) {
@@ -92,24 +90,7 @@ fun AlarmListScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
-                actions = {
-                    IconButton(onClick = { menuOpen = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.menu_more))
-                    }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.menu_places)) },
-                            onClick = { menuOpen = false; onPlaces() },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.menu_settings)) },
-                            onClick = { menuOpen = false; onSettings() },
-                        )
-                    }
-                },
-            )
+            HomeTopBar(R.string.app_name, onPlaces, onSettings)
         },
         floatingActionButton = {
             FloatingActionButton(onClick = onAdd) {

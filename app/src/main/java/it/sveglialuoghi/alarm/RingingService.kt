@@ -8,23 +8,10 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
-import android.media.AudioManager
-import android.media.MediaPlayer
-import android.media.RingtoneManager
-import android.media.ToneGenerator
-import android.net.Uri
-import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
-import android.os.SystemClock
-import android.os.VibrationAttributes
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import android.text.format.DateFormat
 import android.util.Log
 import androidx.annotation.VisibleForTesting
@@ -57,28 +44,15 @@ internal data class RingSettings(val label: String, val ringtoneUri: String?, va
 
 /**
  * Foreground service that plays the alarm. One alarm rings at a time: a new ring replaces the
- * current one. It stops by itself after [AUTO_STOP_MS].
+ * current one. It stops by itself after the time set in the options, [AUTO_STOP_MS] by default.
  */
 class RingingService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val handler = Handler(Looper.getMainLooper())
     private var wakeLock: PowerManager.WakeLock? = null
-    private var player: MediaPlayer? = null
-    private var tone: ToneGenerator? = null
-    private var vibrator: Vibrator? = null
-    private var focusRequest: AudioFocusRequest? = null
-    private var rampStart = 0L
+    private val player by lazy { RingPlayer(this) }
     private var startToken = 0
     private val autoStop = Runnable { stopSelf() }
-    private val ramp = object : Runnable {
-        override fun run() {
-            val p = player ?: return
-            val fraction = ((SystemClock.elapsedRealtime() - rampStart).toFloat() / RAMP_MS).coerceIn(0f, 1f)
-            val volume = RAMP_FROM + (1f - RAMP_FROM) * fraction
-            p.setVolume(volume, volume)
-            if (fraction < 1f) handler.postDelayed(this, 1_000L)
-        }
-    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -88,16 +62,17 @@ class RingingService : Service() {
             if (mutableCurrent.value == null) stopSelf()
             return START_NOT_STICKY
         }
-        acquireWakeLock()
+        val silenceAfter = silenceAfterMillis()
+        acquireWakeLock(silenceAfter)
         ReceiverWakeLock.release()
         getSystemService(NotificationManager::class.java).cancel(AlarmReceiver.FALLBACK_NOTIFICATION_ID)
         val token = ++startToken
         val defaultTitle = getString(R.string.alarm_default_name)
         mutableCurrent.value = Ringing(alarmId, defaultTitle)
         goForeground(alarmId, defaultTitle)
-        stopSounds()
+        player.stop()
         handler.removeCallbacks(autoStop)
-        handler.postDelayed(autoStop, AUTO_STOP_MS)
+        if (silenceAfter != null) handler.postDelayed(autoStop, silenceAfter)
 
         scope.launch {
             val ring = withContext(Dispatchers.IO) { loadRing(this@RingingService, alarmId) }
@@ -110,9 +85,7 @@ class RingingService : Service() {
             val title = ring.label.ifBlank { defaultTitle }
             mutableCurrent.value = Ringing(alarmId, title)
             goForeground(alarmId, title)
-            stopSounds()
-            startSound(ring.ringtoneUri, gradual = ring.gradualVolume)
-            if (ring.vibrate) startVibration()
+            player.start(ring.ringtoneUri, ring.gradualVolume, ring.vibrate)
         }
         // If the process dies while ringing, the system restarts the service with the same intent.
         return START_REDELIVER_INTENT
@@ -120,7 +93,7 @@ class RingingService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
-        stopSounds()
+        player.stop()
         scope.cancel()
         mutableCurrent.value = null
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -129,12 +102,20 @@ class RingingService : Service() {
         super.onDestroy()
     }
 
-    /** A fresh lock per start, so a ring that replaces another gets its full 10 minutes. */
-    private fun acquireWakeLock() {
+    /** How long this ring may last, from the options; null: until it is stopped. */
+    private fun silenceAfterMillis(): Long? = try {
+        ServiceLocator.clockStore(this).options.value.silenceAfterMinutes.takeIf { it > 0 }?.times(60_000L)
+    } catch (e: Exception) {
+        Log.e(TAG, "Options unreadable; default ring length", e)
+        AUTO_STOP_MS
+    }
+
+    /** A fresh lock per start, so a ring that replaces another gets its full time. */
+    private fun acquireWakeLock(silenceAfter: Long?) {
         wakeLock?.takeIf { it.isHeld }?.release()
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sveglialuoghi:ringing")
-            .apply { acquire(AUTO_STOP_MS + 60_000L) }
+            .apply { acquire((silenceAfter ?: UNLIMITED_LOCK_MS) + 60_000L) }
     }
 
     private fun goForeground(alarmId: Long, title: String) {
@@ -172,117 +153,14 @@ class RingingService : Service() {
             .build()
     }
 
-    private fun startSound(ringtone: String?, gradual: Boolean) {
-        requestFocus()
-        val candidates = listOfNotNull(
-            ringtone?.let(Uri::parse),
-            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
-            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
-        )
-        for (uri in candidates) {
-            player = tryPlay(uri, if (gradual) RAMP_FROM else 1f) ?: continue
-            if (gradual) {
-                rampStart = SystemClock.elapsedRealtime()
-                handler.post(ramp)
-            }
-            return
-        }
-        playFallbackTone()
-    }
-
-    private fun tryPlay(uri: Uri, volume: Float): MediaPlayer? {
-        val p = MediaPlayer()
-        return try {
-            p.setAudioAttributes(ALARM_AUDIO)
-            p.setDataSource(this, uri)
-            p.isLooping = true
-            p.setVolume(volume, volume)
-            p.setOnErrorListener { _, what, extra ->
-                Log.e(TAG, "Playback error $what/$extra; falling back to a tone")
-                handler.removeCallbacks(ramp)
-                player?.release()
-                player = null
-                playFallbackTone()
-                true
-            }
-            p.prepare()
-            p.start()
-            p
-        } catch (e: Exception) {
-            Log.w(TAG, "Cannot play $uri", e)
-            p.release()
-            null
-        }
-    }
-
-    /** Last resort so the alarm is never silent: a repeating tone on the alarm stream. */
-    private fun playFallbackTone() {
-        if (tone != null) return
-        try {
-            tone = ToneGenerator(AudioManager.STREAM_ALARM, ToneGenerator.MAX_VOLUME)
-                .apply { startTone(ToneGenerator.TONE_SUP_RINGTONE) }
-        } catch (e: Exception) {
-            Log.e(TAG, "Fallback tone failed", e)
-        }
-    }
-
-    private fun requestFocus() {
-        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-            .setAudioAttributes(ALARM_AUDIO)
-            .build()
-        getSystemService(AudioManager::class.java).requestAudioFocus(request)
-        focusRequest = request
-    }
-
-    private fun startVibration() {
-        val v = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            getSystemService(VibratorManager::class.java).defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            getSystemService(Vibrator::class.java)
-        }
-        val effect = VibrationEffect.createWaveform(VIBRATION_PATTERN, 0)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            v.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
-        } else {
-            @Suppress("DEPRECATION")
-            v.vibrate(effect, ALARM_AUDIO)
-        }
-        vibrator = v
-    }
-
-    private fun stopSounds() {
-        handler.removeCallbacks(ramp)
-        player?.let {
-            try {
-                it.stop()
-            } catch (_: IllegalStateException) {
-            }
-            it.release()
-        }
-        player = null
-        tone?.release()
-        tone = null
-        vibrator?.cancel()
-        vibrator = null
-        focusRequest?.let { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) }
-        focusRequest = null
-    }
-
     companion object {
         private const val TAG = "RingingService"
         const val CHANNEL_ID = "ringing"
         private const val NOTIFICATION_ID = 1
         private const val AUTO_STOP_MS = 10 * 60_000L
-        private const val RAMP_MS = 60_000L
-        private const val RAMP_FROM = 0.1f
+        private const val UNLIMITED_LOCK_MS = 24 * 3_600_000L
         private const val LOAD_TIMEOUT_MS = 3_000L
         private const val PI_FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        private val VIBRATION_PATTERN = longArrayOf(0, 800, 600)
-        private val ALARM_AUDIO: AudioAttributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ALARM)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
 
         private val mutableCurrent = MutableStateFlow<Ringing?>(null)
         val current: StateFlow<Ringing?> = mutableCurrent.asStateFlow()

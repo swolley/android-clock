@@ -1,5 +1,13 @@
 package it.sveglialuoghi.alarm
 
+import android.media.AudioManager
+import android.view.KeyEvent
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import it.sveglialuoghi.ServiceLocator
+import it.sveglialuoghi.data.ClockOptions
+import it.sveglialuoghi.data.StopControl
+import it.sveglialuoghi.data.VolumeButtons
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -67,6 +75,15 @@ import java.util.Date
 
 /** Full-screen ringing UI shown over the lock screen. Closes when the ringing stops. */
 class RingingActivity : ComponentActivity() {
+    private val options by lazy {
+        try {
+            ServiceLocator.clockStore(this).options.value
+        } catch (e: Exception) {
+            Log.e("RingingActivity", "Options unreadable; using the defaults", e)
+            ClockOptions()
+        }
+    }
+
     /** Started from the fallback notification: this activity must start the ringing service. */
     private var mustStartService = false
     private var serviceSeen by mutableStateOf(false)
@@ -83,6 +100,7 @@ class RingingActivity : ComponentActivity() {
             )
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        volumeControlStream = AudioManager.STREAM_ALARM
         mustStartService = savedInstanceState == null && intent.getBooleanExtra(EXTRA_START_SERVICE, false)
         serviceSeen = !mustStartService
         setContent {
@@ -94,11 +112,22 @@ class RingingActivity : ComponentActivity() {
                 ringing?.let { r ->
                     RingingScreen(
                         title = r.title,
+                        buttons = options.stopControl == StopControl.BUTTONS,
                         onStop = { press(AlarmReceiver.ACTION_STOP, r.alarmId) },
                         onSnooze = { press(AlarmReceiver.ACTION_SNOOZE, r.alarmId) },
                     )
                 }
             }
+        }
+    }
+
+    /** Reused by the fallback notification of a later alarm: that one's ringing must start too. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_START_SERVICE, false)) {
+            mustStartService = true
+            serviceSeen = false
         }
     }
 
@@ -115,6 +144,26 @@ class RingingActivity : ComponentActivity() {
             serviceSeen = true
         }
     }
+
+    /** What a volume button does here; null leaves it to the system, which changes the volume. */
+    private fun volumeAction(keyCode: Int): String? {
+        if (keyCode != KeyEvent.KEYCODE_VOLUME_UP && keyCode != KeyEvent.KEYCODE_VOLUME_DOWN) return null
+        return when (options.volumeButtons) {
+            VolumeButtons.SNOOZE -> AlarmReceiver.ACTION_SNOOZE
+            VolumeButtons.STOP -> AlarmReceiver.ACTION_STOP
+            VolumeButtons.VOLUME -> null
+        }
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val action = volumeAction(keyCode) ?: return super.onKeyDown(keyCode, event)
+        // A button already held when the alarm starts repeats: only a fresh press counts.
+        if (event.repeatCount == 0) RingingService.current.value?.let { press(action, it.alarmId) }
+        return true
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
+        volumeAction(keyCode) != null || super.onKeyUp(keyCode, event)
 
     /** Buttons go through [AlarmReceiver] so the action outlives this activity. */
     private fun press(action: String, alarmId: Long) {
@@ -137,7 +186,7 @@ class RingingActivity : ComponentActivity() {
 }
 
 @Composable
-private fun RingingScreen(title: String, onStop: () -> Unit, onSnooze: () -> Unit) {
+private fun RingingScreen(title: String, buttons: Boolean, onStop: () -> Unit, onSnooze: () -> Unit) {
     val context = LocalContext.current
     var time by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
@@ -156,7 +205,20 @@ private fun RingingScreen(title: String, onStop: () -> Unit, onSnooze: () -> Uni
             Spacer(Modifier.height(16.dp))
             Text(title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
             Spacer(Modifier.height(64.dp))
-            SlideToAct(onSnooze = onSnooze, onStop = onStop)
+            if (buttons) StopButtons(onSnooze = onSnooze, onStop = onStop) else SlideToAct(onSnooze = onSnooze, onStop = onStop)
+        }
+    }
+}
+
+/** The same two actions as large buttons, far apart so one is not pressed for the other. */
+@Composable
+private fun StopButtons(onSnooze: () -> Unit, onStop: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
+        FilledTonalButton(onClick = onSnooze, modifier = Modifier.fillMaxWidth().height(88.dp)) {
+            Text(stringResource(R.string.ringing_snooze), style = MaterialTheme.typography.headlineSmall)
+        }
+        Button(onClick = onStop, modifier = Modifier.fillMaxWidth().height(88.dp)) {
+            Text(stringResource(R.string.ringing_stop), style = MaterialTheme.typography.headlineSmall)
         }
     }
 }
