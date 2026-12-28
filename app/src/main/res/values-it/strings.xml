@@ -215,4 +215,12 @@
     <string name="widget_name">Doppio orologio</string>
     <string name="widget_here">Qui</string>
     <string name="widget_date_format">EEE d MMM</string>
+    <string name="settings_clock_style">Stile</string>
+    <string name="style_digital">Digitale</string>
+    <string name="style_analog">Analogico</string>
+    <string name="screensaver">Salvaschermo</string>
+    <string name="screensaver_night">Modalità notturna</string>
+    <string name="screensaver_show">Mostra adesso</string>
+    <string name="screensaver_enable">Attiva nelle impostazioni del telefono</string>
+    <string name="screensaver_enable_hint">Scegli questa app e quando avviarlo, per esempio in carica.</string>
 </resources>

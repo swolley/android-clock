@@ -1,5 +1,6 @@
 package it.sveglialuoghi.ui
 
+import it.sveglialuoghi.clock.ScreensaverActivity
 import android.content.Intent
 import android.media.AudioManager
 import android.util.Log
@@ -140,6 +141,8 @@ fun SettingsScreen(onBack: () -> Unit, onHomeCity: () -> Unit, viewModel: Settin
             ChoiceRow(R.string.settings_default_snooze, settings.defaultSnoozeMinutes, SNOOZE_CHOICES, viewModel::setDefaultSnooze)
             SectionTitle(R.string.settings_clock)
             ClockSection(options, onHomeCity)
+            SectionTitle(R.string.screensaver)
+            ScreensaverSection(options)
             SectionTitle(R.string.settings_timers)
             RingtoneRow(R.string.timer_sound, options.timerSound) { uri -> changeOptions(context) { it.copy(timerSound = uri) } }
             SwitchRow(stringResource(R.string.alarm_vibration), options.timerVibrate) { on -> changeOptions(context) { it.copy(timerVibrate = on) } }
@@ -239,6 +242,7 @@ private fun AlarmVolumeSlider() {
 @Composable
 private fun ClockSection(options: ClockOptions, onHomeCity: () -> Unit) {
     val context = LocalContext.current
+    ClockStyleRow(options.analogClock) { analog -> changeOptions(context) { it.copy(analogClock = analog) } }
     SwitchRow(stringResource(R.string.settings_show_seconds), options.showSeconds) { on -> changeOptions(context) { it.copy(showSeconds = on) } }
     val home by produceState<String?>(null, options.homeCity) {
         value = withContext(Dispatchers.Default) { Cities.find(context, listOfNotNull(options.homeCity)).firstOrNull()?.name }
@@ -250,6 +254,24 @@ private fun ClockSection(options: ClockOptions, onHomeCity: () -> Unit) {
         }
     }
     ValueRow(stringResource(R.string.settings_date_time), null) { startSettings(context, Intent(android.provider.Settings.ACTION_DATE_SETTINGS)) }
+}
+
+@Composable
+private fun ClockStyleRow(analog: Boolean, onPick: (Boolean) -> Unit) = MenuRow(
+    R.string.settings_clock_style, analog, listOf(false, true),
+    label = { stringResource(if (it) R.string.style_analog else R.string.style_digital) },
+    onPick = onPick,
+)
+
+@Composable
+private fun ScreensaverSection(options: ClockOptions) {
+    val context = LocalContext.current
+    ClockStyleRow(options.screensaverAnalog) { analog -> changeOptions(context) { it.copy(screensaverAnalog = analog) } }
+    SwitchRow(stringResource(R.string.screensaver_night), options.screensaverNight) { on -> changeOptions(context) { it.copy(screensaverNight = on) } }
+    ValueRow(stringResource(R.string.screensaver_show), null) { context.startActivity(Intent(context, ScreensaverActivity::class.java)) }
+    ValueRow(stringResource(R.string.screensaver_enable), stringResource(R.string.screensaver_enable_hint)) {
+        startSettings(context, Intent(android.provider.Settings.ACTION_DREAM_SETTINGS))
+    }
 }
 
 @Composable
