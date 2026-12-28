@@ -28,6 +28,8 @@ scripts/build-release.sh          # APK firmato (crea release.jks e keystore.pro
 
 L'APK firmato si trova in `app/build/outputs/apk/release/app-release.apk`.
 
+Le versioni firmate vengono pubblicate da GitHub: vedi [docs/BUILD-AUTOMATICA.md](docs/BUILD-AUTOMATICA.md). Le modifiche di ogni versione sono in [CHANGELOG.md](CHANGELOG.md).
+
 ## Prova sul telefono
 
 Vedi [docs/PROVA-SUL-TELEFONO.md](docs/PROVA-SUL-TELEFONO.md).

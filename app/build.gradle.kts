@@ -7,6 +7,13 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// The first version in CHANGELOG.md is the version of the app: the number and its notes cannot drift apart.
+val appVersion: List<Int> = providers.fileContents(rootProject.layout.projectDirectory.file("CHANGELOG.md")).asText.get()
+    .let { Regex("""^## (\d+)\.(\d+)\.(\d+)\s*$""", RegexOption.MULTILINE).find(it) }
+    .let { requireNotNull(it) { "CHANGELOG.md has no '## x.y.z' heading" } }
+    .groupValues.drop(1).map(String::toInt)
+    .also { (_, minor, patch) -> require(minor < 100 && patch < 100) { "Minor and patch must be below 100" } }
+
 android {
     namespace = "it.sveglialuoghi"
     compileSdk = 36
@@ -15,8 +22,8 @@ android {
         applicationId = "it.sveglialuoghi"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = appVersion.let { (major, minor, patch) -> major * 10_000 + minor * 100 + patch }
+        versionName = appVersion.joinToString(".")
     }
 
     val keystoreProps = Properties().apply {

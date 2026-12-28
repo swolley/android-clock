@@ -6,7 +6,7 @@ Guida per installare l'app sul telefono (OnePlus) e verificare che le sveglie su
 
 ## 1. Installare l'APK
 
-1. Copia il file `app-release.apk` sul telefono (cavo USB, Drive, messaggio a te stesso...).
+1. Dal telefono scarica l'APK dalle [Release](https://github.com/swolley/android-clock/releases), oppure copia `app-release.apk` sul telefono (cavo USB, Drive, messaggio a te stesso...).
 2. Aprilo dal gestore file. Il telefono chiederà di consentire l'installazione da questa fonte: tocca **Impostazioni** e attiva **Consenti da questa fonte** (su OxygenOS: Impostazioni > App > Gestione app speciali > Installa app sconosciute, poi scegli l'app da cui hai aperto il file).
 3. Torna indietro e tocca **Installa**. Se compare un avviso di Play Protect, scegli **Installa comunque**: l'app non è sul Play Store.
 

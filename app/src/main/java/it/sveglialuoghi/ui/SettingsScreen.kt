@@ -1,5 +1,6 @@
 package it.sveglialuoghi.ui
 
+import it.sveglialuoghi.BuildConfig
 import it.sveglialuoghi.clock.ScreensaverActivity
 import android.content.Intent
 import android.media.AudioManager
@@ -159,6 +160,11 @@ fun SettingsScreen(onBack: () -> Unit, onHomeCity: () -> Unit, viewModel: Settin
                 },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(stringResource(R.string.settings_test_alarm)) }
+            Text(
+                stringResource(R.string.app_version, BuildConfig.VERSION_NAME),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
