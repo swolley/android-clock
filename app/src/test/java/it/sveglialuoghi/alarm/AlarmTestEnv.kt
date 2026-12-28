@@ -33,6 +33,8 @@ class AlarmTestEnv {
     init {
         ShadowAlarmManager.setCanScheduleExactAlarms(true)
         ServiceLocator.installForTest(repo, settings, clock)
+        // No upcoming notifications, whose alarms would mix with the rings the tests look at.
+        ServiceLocator.clockStore(context).updateOptions { it.copy(upcomingMinutes = 0) }
         runBlocking { settings.update { it.copy(onboardingDone = true, placeModelV2Done = true) } }
     }
 

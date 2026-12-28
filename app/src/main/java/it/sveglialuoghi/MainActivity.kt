@@ -1,5 +1,8 @@
 package it.sveglialuoghi
 
+import android.content.Context
+import androidx.compose.runtime.mutableStateOf
+import it.sveglialuoghi.ui.HomeTab
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -17,20 +20,31 @@ class MainActivity : ComponentActivity() {
     /** Bumped when an intent asks for the alarm list while the activity is already open. */
     private var showListRequests by mutableIntStateOf(0)
 
+    /** The tab to show at start, or when [showListRequests] grows. */
+    private var tab by mutableStateOf(HomeTab.ALARM)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         registerAlarmsAgain()
         closeProposal(intent)
+        requestedTab(intent)?.let { tab = it }
         setContent {
-            SvegliaTheme { AppNavigation(showListRequests = showListRequests) }
+            SvegliaTheme { AppNavigation(showListRequests = showListRequests, requestedTab = tab) }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (closeProposal(intent)) showListRequests++
+        val requested = requestedTab(intent)
+        if (closeProposal(intent) || requested != null) {
+            tab = requested ?: HomeTab.ALARM
+            showListRequests++
+        }
     }
+
+    private fun requestedTab(intent: Intent?): HomeTab? =
+        intent?.getStringExtra(EXTRA_TAB)?.let { name -> HomeTab.entries.firstOrNull { it.name == name } }
 
     /**
      * A force stop, or a battery manager that kills the app, erases every AlarmManager alarm and
@@ -42,6 +56,8 @@ class MainActivity : ComponentActivity() {
         ServiceLocator.appScope().launch {
             AlarmScheduler.rescheduleCachedSnoozes(app, ServiceLocator.clock().millis())
             ServiceLocator.scheduler(app).rescheduleAll()
+            ServiceLocator.timers(app).sync()
+            ServiceLocator.stopwatch(app).sync()
         }
     }
 
@@ -58,5 +74,13 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_CLOSE_PROPOSAL = "close_proposal"
+        private const val EXTRA_TAB = "tab"
+
+        /** Opens the app on [tab]. */
+        fun tabIntent(context: Context, tab: HomeTab): Intent = Intent(context, MainActivity::class.java)
+            // An action of its own, so its PendingIntent is never mixed up with another one's.
+            .setAction("it.sveglialuoghi.action.TAB_${tab.name}")
+            .putExtra(EXTRA_TAB, tab.name)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 }

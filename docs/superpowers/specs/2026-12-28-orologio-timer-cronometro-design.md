@@ -33,15 +33,20 @@ Barra in basso: Sveglia, Orologio, Timer, Cronometro. L'app si apre su Sveglia, 
 
 ### Opzioni nuove
 - Sveglie: volume, silenzia dopo 1, 5, 10, 15, 20, 25 minuti o mai (10), tasti volume: regolano il volume, posticipano o fermano (volume), primo giorno della settimana: automatico, sabato, domenica, lunedì (automatico).
+- Fermare la sveglia: gesto di scorrimento o due pulsanti grandi (gesto).
+- Notifica prima dello squillo: 2 ore, 1 ora, 30 minuti o mai (2 ore). Il pulsante salta solo il prossimo squillo. Una sveglia "una volta" si spegne.
 - Orologio: mostra i secondi (no), orologio di casa (nessuno), data e ora del telefono.
 - Timer: suoneria (suono sveglia predefinito), vibrazione (sì), volume crescente (no).
+
+### Widget
+- Doppio orologio per la schermata Home: ora locale e prima città dell'elenco, o l'orologio di casa se non ci sono città.
 
 ## Vincoli
 - Nessuna libreria nuova. Testi in inglese e italiano, solo in risorse. Tutto resta sul telefono.
 - Anti obiettivo: rendere meno affidabili le sveglie.
 
 ## Fuori
-Riposo, widget, meteo, orologio analogico, salvaschermo.
+Riposo, altri widget, meteo, orologio analogico, salvaschermo.
 
 ## Approcci
 - **A. Stato in memoria protetta del dispositivo, allarme di sistema per ogni timer. Scelto.** Leggibile prima dello sblocco, nessuna migrazione del database.

@@ -57,6 +57,8 @@ class AlarmScheduler(
             }
         }
         cache.write(cached)
+        // Last, and never in the way of a ring.
+        UpcomingAlarms.update(context, repo.allAlarms(), now)
     }
 
     /**
@@ -77,6 +79,7 @@ class AlarmScheduler(
         cancelRequest(context, requestCode(alarmId, snoozed = false))
         cancelSnoozeLocked(context, alarmId)
         cache.remove(alarmId)
+        UpcomingAlarms.cancel(context, alarmId)
     }
 
     /** Cancels the pending snooze of [alarmId], if any. For switching off or editing an alarm. */

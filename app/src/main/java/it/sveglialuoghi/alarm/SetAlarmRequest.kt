@@ -38,3 +38,7 @@ fun parseSetAlarm(intent: Intent): Alarm? {
         gradualVolume = false, snoozeMinutes = 10,
     )
 }
+
+/** The length in milliseconds asked by an [AlarmClock.ACTION_SET_TIMER] intent; null if missing or not 1 second to 24 hours. */
+fun parseSetTimer(intent: Intent): Long? =
+    intent.getIntExtra(AlarmClock.EXTRA_LENGTH, 0).takeIf { it in 1..86_400 }?.times(1000L)

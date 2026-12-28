@@ -1,5 +1,9 @@
 package it.sveglialuoghi.ui
 
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import it.sveglialuoghi.R
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
@@ -36,6 +40,8 @@ private const val EDIT = "edit/{id}"
 private const val PLACES = "places"
 private const val PLACE_EDIT = "place/{id}"
 private const val SETTINGS = "settings"
+private const val ADD_CITY = "city/add"
+private const val HOME_CITY = "city/home"
 
 private sealed interface PlaceLoad {
     data object Loading : PlaceLoad
@@ -43,9 +49,9 @@ private sealed interface PlaceLoad {
     data class Ready(val place: Place?) : PlaceLoad
 }
 
-/** [showListRequests]: each increase goes back to the alarm list, from wherever the user is. */
+/** [showListRequests]: each increase goes back to [requestedTab], from wherever the user is. */
 @Composable
-fun AppNavigation(viewModel: AlarmListViewModel = viewModel(), showListRequests: Int = 0) {
+fun AppNavigation(viewModel: AlarmListViewModel = viewModel(), showListRequests: Int = 0, requestedTab: HomeTab = HomeTab.ALARM) {
     val context = LocalContext.current
     val listState by viewModel.state.collectAsStateWithLifecycle()
     val settings = listState?.settings ?: return
@@ -56,19 +62,35 @@ fun AppNavigation(viewModel: AlarmListViewModel = viewModel(), showListRequests:
         return
     }
     val nav = rememberNavController()
+    var tab by rememberSaveable { mutableStateOf(requestedTab) }
+    var handledRequests by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(showListRequests) {
-        if (showListRequests > 0) nav.popBackStack(LIST, inclusive = false)
+        // After a rotation the count starts from zero again.
+        if (showListRequests > 0 && showListRequests != handledRequests) {
+            nav.popBackStack(LIST, inclusive = false)
+            tab = requestedTab
+        }
+        handledRequests = showListRequests
     }
     val placesViewModel: PlacesViewModel = viewModel()
     NavHost(nav, startDestination = LIST) {
         composable(LIST) {
-            AlarmListScreen(
-                viewModel = viewModel,
-                onAdd = { nav.navigate("edit/0") },
-                onEdit = { nav.navigate("edit/$it") },
-                onPlaces = { nav.navigate(PLACES) },
-                onSettings = { nav.navigate(SETTINGS) },
-            )
+            val onPlaces = { nav.navigate(PLACES) }
+            val onSettings = { nav.navigate(SETTINGS) }
+            HomeScreen(tab, onTab = { tab = it }) { shown ->
+                when (shown) {
+                    HomeTab.ALARM -> AlarmListScreen(
+                        viewModel = viewModel,
+                        onAdd = { nav.navigate("edit/0") },
+                        onEdit = { nav.navigate("edit/$it") },
+                        onPlaces = onPlaces,
+                        onSettings = onSettings,
+                    )
+                    HomeTab.CLOCK -> WorldClockScreen(onAdd = { nav.navigate(ADD_CITY) }, onPlaces, onSettings)
+                    HomeTab.TIMER -> TimerScreen(onPlaces, onSettings)
+                    HomeTab.STOPWATCH -> StopwatchScreen(onPlaces, onSettings)
+                }
+            }
         }
         composable(EDIT, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
             val id = entry.arguments?.getLong("id") ?: 0L
@@ -111,6 +133,18 @@ fun AppNavigation(viewModel: AlarmListViewModel = viewModel(), showListRequests:
                 )
             }
         }
-        composable(SETTINGS) { SettingsScreen(onBack = { nav.popBackStack() }) }
+        composable(SETTINGS) { SettingsScreen(onBack = { nav.popBackStack() }, onHomeCity = { nav.navigate(HOME_CITY) }) }
+        composable(ADD_CITY) {
+            CityPickerScreen(R.string.add_city, onBack = { nav.popBackStack() }) { city ->
+                changeCities(context) { if (city.id in it) it else it + city.id }
+                nav.popBackStack()
+            }
+        }
+        composable(HOME_CITY) {
+            CityPickerScreen(R.string.home_clock, onBack = { nav.popBackStack() }) { city ->
+                changeOptions(context) { it.copy(homeCity = city.id) }
+                nav.popBackStack()
+            }
+        }
     }
 }

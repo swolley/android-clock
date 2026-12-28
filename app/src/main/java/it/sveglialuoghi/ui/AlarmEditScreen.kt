@@ -1,12 +1,6 @@
 package it.sveglialuoghi.ui
 
-import android.app.Activity
-import android.content.Intent
-import android.media.RingtoneManager
-import android.net.Uri
 import android.text.format.DateFormat
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,7 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -55,7 +48,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.content.IntentCompat
 import it.sveglialuoghi.R
 import it.sveglialuoghi.domain.Alarm
 import it.sveglialuoghi.domain.Place
@@ -92,15 +84,6 @@ fun AlarmEditScreen(
     var placeId by remember { mutableStateOf(initial.placeId) }
     var showTime by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
-
-    val ringtoneLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            val uri = result.data?.let {
-                IntentCompat.getParcelableExtra(it, RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
-            }
-            ringtone = uri?.toString()
-        }
-    }
 
     Scaffold(
         topBar = {
@@ -148,7 +131,7 @@ fun AlarmEditScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.alarm_repeat), style = MaterialTheme.typography.labelLarge)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    DayOfWeek.entries.forEach { d ->
+                    weekDays(context).forEach { d ->
                         DayChip(d, selected = d in days) { on -> days = if (on) days + d else days - d }
                     }
                 }
@@ -158,18 +141,7 @@ fun AlarmEditScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            RingtoneRow(ringtone) {
-                val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
-                    .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
-                    .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-                    .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-                    .putExtra(
-                        RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI,
-                        RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
-                    )
-                    .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, ringtone?.let(Uri::parse))
-                ringtoneLauncher.launch(intent)
-            }
+            RingtoneRow(R.string.alarm_ringtone, ringtone) { ringtone = it }
             SwitchRow(stringResource(R.string.alarm_vibration), vibrate) { vibrate = it }
             SwitchRow(stringResource(R.string.alarm_gradual_volume), gradual) { gradual = it }
             Text(stringResource(R.string.alarm_snooze), style = MaterialTheme.typography.labelLarge)
@@ -218,31 +190,6 @@ private fun DayChip(day: DayOfWeek, selected: Boolean, onChange: (Boolean) -> Un
         Box(contentAlignment = Alignment.Center) {
             Text(day.getDisplayName(TextStyle.NARROW, locale), style = MaterialTheme.typography.labelLarge)
         }
-    }
-}
-
-@Composable
-private fun RingtoneRow(uri: String?, onClick: () -> Unit) {
-    val context = LocalContext.current
-    val defaultName = stringResource(R.string.ringtone_default)
-    val name = remember(uri) {
-        uri?.let { runCatching { RingtoneManager.getRingtone(context, Uri.parse(it))?.getTitle(context) }.getOrNull() }
-            ?: defaultName
-    }
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Text(stringResource(R.string.alarm_ringtone), style = MaterialTheme.typography.labelLarge)
-        Text(name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun SwitchRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable { onChange(!checked) },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
     }
 }
 

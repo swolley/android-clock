@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same keys as in values/cities.xml. -->
+<resources>
+    <string-array name="city_names">
+        <item>milan|Milano</item>
+        <item>naples|Napoli</item>
+        <item>turin|Torino</item>
+        <item>palermo|Palermo</item>
+        <item>genoa|Genova</item>
+        <item>bologna|Bologna</item>
+        <item>florence|Firenze</item>
+        <item>bari|Bari</item>
+        <item>catania|Catania</item>
+        <item>venice|Venezia</item>
+        <item>verona|Verona</item>
+        <item>cagliari|Cagliari</item>
+        <item>trieste|Trieste</item>
+        <item>barcelona|Barcellona</item>
+        <item>valencia|Valencia</item>
+        <item>seville|Siviglia</item>
+        <item>bilbao|Bilbao</item>
+        <item>palma|Palma di Maiorca</item>
+        <item>porto|Porto</item>
+        <item>marseille|Marsiglia</item>
+        <item>lyon|Lione</item>
+        <item>nice|Nizza</item>
+        <item>toulouse|Tolosa</item>
+        <item>bordeaux|Bordeaux</item>
+        <item>strasbourg|Strasburgo</item>
+        <item>munich|Monaco di Baviera</item>
+        <item>frankfurt|Francoforte</item>
+        <item>hamburg|Amburgo</item>
+        <item>cologne|Colonia</item>
+        <item>stuttgart|Stoccarda</item>
+        <item>dusseldorf|Düsseldorf</item>
+        <item>geneva|Ginevra</item>
+        <item>basel|Basilea</item>
+        <item>bern|Berna</item>
+        <item>lugano|Lugano</item>
+        <item>salzburg|Salisburgo</item>
+        <item>innsbruck|Innsbruck</item>
+        <item>rotterdam|Rotterdam</item>
+        <item>the_hague|L\'Aia</item>
+        <item>antwerp|Anversa</item>
+        <item>manchester|Manchester</item>
+        <item>birmingham|Birmingham</item>
+        <item>liverpool|Liverpool</item>
+        <item>edinburgh|Edimburgo</item>
+        <item>glasgow|Glasgow</item>
+        <item>cardiff|Cardiff</item>
+        <item>belfast|Belfast</item>
+        <item>cork|Cork</item>
+        <item>gothenburg|Göteborg</item>
+        <item>malmo|Malmö</item>
+        <item>bergen|Bergen</item>
+        <item>krakow|Cracovia</item>
+        <item>gdansk|Danzica</item>
+        <item>brno|Brno</item>
+        <item>split|Spalato</item>
+        <item>dubrovnik|Ragusa di Dalmazia</item>
+        <item>thessaloniki|Salonicco</item>
+        <item>heraklion|Candia</item>
+        <item>cluj|Cluj-Napoca</item>
+        <item>odesa|Odessa</item>
+        <item>lviv|Leopoli</item>
+        <item>saint_petersburg|San Pietroburgo</item>
+        <item>ankara|Ankara</item>
+        <item>izmir|Smirne</item>
+        <item>antalya|Antalya</item>
+        <item>tel_aviv|Tel Aviv</item>
+        <item>abu_dhabi|Abu Dhabi</item>
+        <item>mecca|La Mecca</item>
+        <item>jeddah|Gedda</item>
+        <item>sharm|Sharm el-Sheikh</item>
+        <item>alexandria|Alessandria d\'Egitto</item>
+        <item>marrakesh|Marrakech</item>
+        <item>rabat|Rabat</item>
+        <item>cape_town|Città del Capo</item>
+        <item>durban|Durban</item>
+        <item>pretoria|Pretoria</item>
+        <item>abuja|Abuja</item>
+        <item>mombasa|Mombasa</item>
+        <item>zanzibar|Zanzibar</item>
+        <item>mumbai|Mumbai</item>
+        <item>new_delhi|Nuova Delhi</item>
+        <item>bangalore|Bangalore</item>
+        <item>chennai|Chennai</item>
+        <item>hyderabad|Hyderabad</item>
+        <item>goa|Goa</item>
+        <item>islamabad|Islamabad</item>
+        <item>lahore|Lahore</item>
+        <item>beijing|Pechino</item>
+        <item>guangzhou|Canton</item>
+        <item>shenzhen|Shenzhen</item>
+        <item>chengdu|Chengdu</item>
+        <item>osaka|Osaka</item>
+        <item>kyoto|Kyoto</item>
+        <item>sapporo|Sapporo</item>
+        <item>hiroshima|Hiroshima</item>
+        <item>busan|Busan</item>
+        <item>phuket|Phuket</item>
+        <item>chiang_mai|Chiang Mai</item>
+        <item>hanoi|Hanoi</item>
+        <item>bali|Denpasar (Bali)</item>
+        <item>sydney_canberra|Canberra</item>
+        <item>gold_coast|Gold Coast</item>
+        <item>cairns|Cairns</item>
+        <item>wellington|Wellington</item>
+        <item>christchurch|Christchurch</item>
+        <item>washington|Washington</item>
+        <item>miami|Miami</item>
+        <item>boston|Boston</item>
+        <item>philadelphia|Filadelfia</item>
+        <item>atlanta|Atlanta</item>
+        <item>orlando|Orlando</item>
+        <item>cleveland|Cleveland</item>
+        <item>pittsburgh|Pittsburgh</item>
+        <item>charlotte|Charlotte</item>
+        <item>houston|Houston</item>
+        <item>dallas|Dallas</item>
+        <item>austin|Austin</item>
+        <item>san_antonio|San Antonio</item>
+        <item>new_orleans|New Orleans</item>
+        <item>minneapolis|Minneapolis</item>
+        <item>nashville|Nashville</item>
+        <item>memphis|Memphis</item>
+        <item>salt_lake_city|Salt Lake City</item>
+        <item>san_francisco|San Francisco</item>
+        <item>san_diego|San Diego</item>
+        <item>san_jose_us|San Jose</item>
+        <item>las_vegas|Las Vegas</item>
+        <item>seattle|Seattle</item>
+        <item>portland|Portland</item>
+        <item>sacramento|Sacramento</item>
+        <item>montreal|Montréal</item>
+        <item>ottawa|Ottawa</item>
+        <item>quebec|Québec</item>
+        <item>calgary|Calgary</item>
+        <item>guadalajara|Guadalajara</item>
+        <item>playa_del_carmen|Playa del Carmen</item>
+        <item>rio|Rio de Janeiro</item>
+        <item>brasilia|Brasilia</item>
+        <item>belo_horizonte|Belo Horizonte</item>
+        <item>medellin|Medellín</item>
+        <item>cartagena|Cartagena</item>
+        <item>cusco|Cusco</item>
+        <item>quito|Quito</item>
+    </string-array>
+</resources>

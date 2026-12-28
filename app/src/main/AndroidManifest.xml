@@ -64,6 +64,14 @@
                 <action android:name="android.intent.action.SHOW_ALARMS" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SET_TIMER" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SHOW_TIMERS" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
 
         <!-- Direct-boot aware: alarms are set and ring after a reboot before the first unlock,
@@ -86,6 +94,47 @@
             android:name=".alarm.AlarmReceiver"
             android:directBootAware="true"
             android:exported="false" />
+
+        <!-- Notification before an alarm rings, and its button. -->
+        <receiver
+            android:name=".alarm.UpcomingReceiver"
+            android:exported="false" />
+
+        <!-- Timers and stopwatch: direct-boot aware like the alarms, they read only ClockStore. -->
+        <receiver
+            android:name=".clock.TimerReceiver"
+            android:directBootAware="true"
+            android:exported="false" />
+        <receiver
+            android:name=".clock.StopwatchReceiver"
+            android:directBootAware="true"
+            android:exported="false" />
+        <service
+            android:name=".clock.TimerRingingService"
+            android:directBootAware="true"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <activity
+            android:name=".clock.TimerRingingActivity"
+            android:directBootAware="true"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:taskAffinity="" />
+
+        <!-- Home screen widget: the time here and in another city. -->
+        <receiver
+            android:name=".clock.DualClockWidget"
+            android:exported="false"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_dual_clock" />
+        </receiver>
 
         <!-- Exported so the system can deliver these broadcasts; the receiver only reschedules. -->
         <receiver
