@@ -29,7 +29,7 @@ L'utente dorme o lavora in posti diversi e vuole che il telefono gli proponga la
 
 ## Non obiettivi
 
-- Timer, cronometro, orologio mondiale.
+- ~~Timer, cronometro, orologio mondiale.~~ Superato dal design del 2026-12-28.
 - Backup online, account, server. Tutto resta sul telefono.
 - iPhone.
 - Pubblicazione sul Play Store. Distribuzione come APK installato a mano.
